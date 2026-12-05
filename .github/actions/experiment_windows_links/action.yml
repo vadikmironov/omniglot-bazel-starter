@@ -1,0 +1,51 @@
+name: 'EXPERIMENT: Windows link diagnostics'
+description: 'Throwaway diagnostics for the build without --windows_enable_symlinks. Never fails the job.'
+runs:
+  using: "composite"
+  steps:
+    # Does this account hold the privilege to create symlinks? If it does, tools
+    # that call the OS themselves can still make links, whatever Bazel does.
+    - name: 'EXPERIMENT: symlink privilege of the runner account'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        whoami /priv | Select-String -Pattern 'SeCreateSymbolicLinkPrivilege|PRIVILEGES'
+        $dev = Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -ErrorAction SilentlyContinue
+        Write-Host "Developer Mode (AllowDevelopmentWithoutDevLicense): $($dev.AllowDevelopmentWithoutDevLicense)"
+        exit 0
+    # What did Bazel put into the runfiles trees: links or copies?
+    - name: 'EXPERIMENT: how the runfiles trees are materialized'
+      shell: pwsh
+      run: |
+        $ErrorActionPreference = 'Continue'
+        $root = 'C:/bazel_build/execroot/_main/bazel-out'
+        if (-not (Test-Path $root)) { Write-Host "no $root"; exit 0 }
+        $trees = Get-ChildItem -Path $root -Directory -Recurse -Depth 5 -Filter '*.runfiles' -ErrorAction SilentlyContinue
+        Write-Host "runfiles trees found: $($trees.Count)"
+        $all = @{}
+        foreach ($tree in $trees) {
+          Get-ChildItem -Path $tree.FullName -Recurse -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            $kind = if ($_.PSIsContainer) { 'dir' } else { 'file' }
+            $link = if ($_.LinkType) { $_.LinkType } else { 'plain' }
+            $all["$kind/$link"] = 1 + [int]$all["$kind/$link"]
+          }
+        }
+        Write-Host '--- entries in all trees, by kind and link type'
+        $all.GetEnumerator() | Sort-Object Name | ForEach-Object { Write-Host ("{0,8}  {1}" -f $_.Value, $_.Name) }
+        Write-Host '--- samples'
+        foreach ($tree in ($trees | Select-Object -First 4)) {
+          Write-Host $tree.FullName
+          Get-ChildItem -Path $tree.FullName -Recurse -Force -File -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object {
+            Write-Host ("    {0}  link={1}  target={2}" -f $_.FullName.Substring($tree.FullName.Length), $_.LinkType, ($_.Target -join ';'))
+          }
+        }
+        exit 0
+    # The .bazelrc comment named buildifier as a reason for the flag. Windows CI
+    # does not run it today, so this result is information only.
+    - name: 'EXPERIMENT: bazel run //:buildifier.check'
+      shell: bash
+      run: |
+        set +e
+        bash .github/scripts/bazel.sh run //:buildifier.check
+        echo "EXPERIMENT buildifier.check exit code: $?"
+        exit 0

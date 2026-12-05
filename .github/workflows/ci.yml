@@ -396,12 +396,14 @@ jobs:
     - uses: ./.github/actions/setup_windows
       with:
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
+    # EXPERIMENT: no remote cache key, so each action and test really runs.
     - uses: ./.github/actions/bazel_test
       with:
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
         targets: //modules/...
         exclude_tags: profiling-cpu,profiling-mem
+    - uses: ./.github/actions/experiment_windows_links
+      if: always()
 
   # Windows on arm64, same scope and same reasons as the x64 job above. The
   # runner label is free for public repositories only.
@@ -421,9 +423,11 @@ jobs:
     - uses: ./.github/actions/setup_windows
       with:
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
+    # EXPERIMENT: no remote cache key, so each action and test really runs.
     - uses: ./.github/actions/bazel_test
       with:
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
         targets: //modules/...
         exclude_tags: profiling-cpu,profiling-mem
+    - uses: ./.github/actions/experiment_windows_links
+      if: always()
