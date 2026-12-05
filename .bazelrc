@@ -41,6 +41,17 @@ common --enable_platform_specific_config
 # so that fact stays committed and this flag is what keeps uploads off.
 # https://github.com/aspect-build/tools_telemetry/blob/v0.5.0/extension.bzl#L108
 common --repo_env=DO_NOT_TRACK=1
+
+##
+## Windows specific flags
+##
+
+# Windows symlink support required for rules_rust crate_universe and buildifier
+# Requires Windows Developer Mode to be enabled (Settings -> For Developers)
+# References:
+# - https://bazel.build/configure/windows
+# - https://github.com/bazelbuild/rules_rust/issues/423
+startup --windows_enable_symlinks
 # --- END lang:core ---
 
 # --- BEGIN feature:publish ---
