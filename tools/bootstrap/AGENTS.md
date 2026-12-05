@@ -145,7 +145,8 @@ the feature is selected.
   `directories`, `files`, `composite_files`, and `[features.X.composite_language_files]`
   (per-language composite files gated on feature **AND** language — e.g. lint's per-language
   gazelle generators). Current: `publish`, `lint` (both require `go`), `coverage`,
-  `profiling` (requires `rust`+`go`+`python`), `custom_toolchains` and `remote_cache`
+  `profiling` (requires `rust`+`go`+`python`), `electron` (requires `js`; owns
+  `tools/electron` and the `feature:electron` include in `MODULE.bazel`), `custom_toolchains` and `remote_cache`
   (the last two take no `requires` and own no files — they gate via markers/excludes
   only; see below).
 - `[language_files]` — individual files in shared dirs, keyed by comma-tag (OR over languages).

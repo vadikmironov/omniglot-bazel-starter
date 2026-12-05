@@ -1,0 +1,4 @@
+{
+  "extends": "../../../tools/js/tsconfig.base.json",
+  "include": ["**/*.ts", "**/*.tsx"]
+}

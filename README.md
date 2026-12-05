@@ -23,7 +23,7 @@ Each supported language follows the same three-part pattern so you see *patterns
 - `modules/<lang>_lib` — a library with tests
 - `modules/<lang>_app_with_ext_dep` — the same app pulling an external dependency
 
-JavaScript and TypeScript have one module, `modules/js_lib`.
+JavaScript and TypeScript have two modules: `modules/js_lib` and `modules/js_electron_app`.
 
 One hop from any *"how do I do X in `<lang>`?"* question to a working example. The per-language sections below go deeper on each ruleset, toolchain story, external-dependency management, lint pipeline, and interop examples — read the one you care about.
 
@@ -44,7 +44,7 @@ It walks you through:
 
 - **Target directory** and **repository name** — the module name is rewritten everywhere
 - **Languages** — any subset of Python, Rust, C++, Java, Go, JavaScript/TypeScript
-- **Optional features** — `lint` (the full static-analysis pipeline), `remote caching` and `publish`; each auto-adds the languages it requires
+- **Optional features** — `lint` (the full static-analysis pipeline), `remote caching`, `publish` and `electron`; each auto-adds the languages it requires
 - **Code directory** — the top-level dir that holds your modules/services/apps
 
 After scaffolding it can refresh dependency lock files and run per-feature finalizers (`lint_gen`, `publish_gen`), then formats the generated Bazel files. The summary prints your `cd` / `bazel build //...` next steps.
@@ -133,6 +133,12 @@ The repository is a pnpm workspace. The root [`package.json`](package.json) cont
 [`modules/js_lib`](modules/js_lib/BUILD) is a TypeScript library with a test. Node.js removes the types when it loads the test file, so the test needs no bundle. [`tools/js/tests`](tools/js/tests/BUILD) shows `js_bundle` with React.
 
 [aspect_rules_lint](https://github.com/aspect-build/rules_lint/blob/main/README.md) is configured with [Prettier](https://prettier.io/) as the formatter for TypeScript, JavaScript, JSON, CSS and HTML. [`.prettierignore`](.prettierignore) lists the files that Prettier does not format. The starter has no linter for TypeScript.
+
+### Electron
+
+The `electron_app` rule in [`tools/electron/defs.bzl`](tools/electron/defs.bzl) puts bundles into the directory of an [Electron](https://www.electronjs.org/) app and adds the targets that start it. The Electron program comes from the release archives in [`electron_segment.MODULE.bazel`](tools/electron/electron_segment.MODULE.bazel), one for each platform, and Bazel downloads only the archive that a build uses. [`modules/js_electron_app`](modules/js_electron_app/README.md) is an app with a React page.
+
+The rule supports Linux, macOS and WSL. In WSL, the target `<name>_windows` starts the app in the Windows Electron. Bazel on Windows skips the targets of the rule. Renovate does not update the archives: the steps for a new Electron version are in `electron_segment.MODULE.bazel`.
 
 ## Developer Setup
 

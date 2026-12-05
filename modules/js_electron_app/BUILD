@@ -1,0 +1,73 @@
+# The publish feature has no rule for a JavaScript package.
+# gazelle:publish_ignore
+
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("//tools/electron:defs.bzl", "electron_app")
+load("//tools/js:defs.bzl", "js_bundle", "ts_check")
+
+npm_link_all_packages(name = "node_modules")
+
+# Without the exclusions, ts_check gets each tsconfig.json two times: from its
+# `srcs` and from its `tsconfig` attribute.
+_MAIN_SRCS = glob(
+    ["main/**"],
+    exclude = ["main/tsconfig.json"],
+)
+
+_PAGE_SRCS = glob(
+    ["page/**"],
+    exclude = ["page/tsconfig.json"],
+)
+
+_REACT = [
+    ":node_modules/react",
+    ":node_modules/react-dom",
+]
+
+# The `electron` package supplies only the type declarations. The Electron
+# program comes from //tools/electron.
+ts_check(
+    name = "main_types",
+    srcs = _MAIN_SRCS,
+    tsconfig = "main/tsconfig.json",
+    deps = [":node_modules/electron"],
+)
+
+# The type check is in `srcs`, so that a type error stops the bundle. Electron
+# supplies the `electron` module when the program runs.
+js_bundle(
+    name = "main_bundle",
+    srcs = _MAIN_SRCS + [":main_types"],
+    entry_points = ["main/main.ts"],
+    external = ["electron"],
+    platform = "node",
+)
+
+ts_check(
+    name = "page_types",
+    srcs = _PAGE_SRCS,
+    tsconfig = "page/tsconfig.json",
+    deps = _REACT + [
+        ":node_modules/@types/react",
+        ":node_modules/@types/react-dom",
+    ],
+)
+
+js_bundle(
+    name = "page_bundle",
+    srcs = _PAGE_SRCS + [":page_types"],
+    entry_points = [
+        "page/main.tsx",
+        "page/index.html",
+    ],
+    deps = _REACT,
+)
+
+electron_app(
+    name = "js_electron_app",
+    dirs = {
+        ":main_bundle": ".",
+        ":page_bundle": "page",
+    },
+    main = "main.cjs",
+)
