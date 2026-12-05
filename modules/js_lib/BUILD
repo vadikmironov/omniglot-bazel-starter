@@ -26,7 +26,8 @@ ts_check(
 js_test(
     name = "js_lib_test",
     size = "small",
-    # The type check is an input, so a type error stops the test.
+    # The type check is an input, so a type error stops the test. From
+    # package.json, Node.js learns that the files are ES modules.
     data = [
         "package.json",
         ":js_lib",
