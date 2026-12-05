@@ -52,6 +52,16 @@ common --repository_cache=~/.cache/bazel/repo-cache
 # --- END feature:publish ---
 
 ##
+## Windows without Developer Mode
+##
+## .bazelrc turns on real symlinks on Windows. That needs Developer Mode
+## (Settings -> For Developers) or an administrator account. If you cannot
+## enable it, uncomment the line below: Bazel then copies files instead of
+## linking them, and builds are slower.
+##
+# startup --nowindows_enable_symlinks
+
+##
 ## Personal preferences (examples)
 ##
 # build --jobs=8
