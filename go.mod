@@ -29,7 +29,7 @@ require (
 	// Imported directly by //tools/profile/pb2folded, so this is needed by
 	// every profiling scaffold — not just the C++ one, which additionally
 	// runs the pprof CLI as a tool (below).
-	github.com/google/pprof v0.0.0-20261118010117-084b33a85f63
+	github.com/google/pprof v0.0.0-20261202234627-4b15199a2382
 // --- END feature:profiling ---
 )
 
