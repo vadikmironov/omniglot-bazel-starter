@@ -33,5 +33,5 @@ js_test(
         ":js_lib",
         ":js_lib_types",
     ],
-    entry_point = "tests/hello_world_lib_test.ts",
+    entry_point = "tests/test_hello_world_lib.ts",
 )
