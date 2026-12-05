@@ -50,6 +50,7 @@ ts_check(
     deps = _REACT + [
         ":node_modules/@types/react",
         ":node_modules/@types/react-dom",
+        "//modules/js_lib",
     ],
 )
 
@@ -60,7 +61,7 @@ js_bundle(
         "page/main.tsx",
         "page/index.html",
     ],
-    deps = _REACT,
+    deps = _REACT + ["//modules/js_lib"],
 )
 
 electron_app(

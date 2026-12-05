@@ -136,7 +136,7 @@ The repository is a pnpm workspace. The root [`package.json`](package.json) cont
 
 ### Electron
 
-The `electron_app` rule in [`tools/electron/defs.bzl`](tools/electron/defs.bzl) puts bundles into the directory of an [Electron](https://www.electronjs.org/) app and adds the targets that start it. The Electron program comes from the release archives in [`electron_segment.MODULE.bazel`](tools/electron/electron_segment.MODULE.bazel), one for each platform, and Bazel downloads only the archive that a build uses. [`modules/js_electron_app`](modules/js_electron_app/README.md) is an app with a React page.
+The `electron_app` rule in [`tools/electron/defs.bzl`](tools/electron/defs.bzl) puts bundles into the directory of an [Electron](https://www.electronjs.org/) app and adds the targets that start it. The Electron program comes from the release archives in [`electron_segment.MODULE.bazel`](tools/electron/electron_segment.MODULE.bazel), one for each platform, and Bazel downloads only the archive that a build uses. [`modules/js_electron_app`](modules/js_electron_app/README.md) is an app with a React page. The page uses a function from `modules/js_lib`.
 
 The rule supports Linux, macOS and WSL. In WSL, the target `<name>_windows` starts the app in the Windows Electron. Bazel on Windows skips the targets of the rule. Renovate does not update the archives: the steps for a new Electron version are in `electron_segment.MODULE.bazel`.
 

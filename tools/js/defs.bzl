@@ -25,8 +25,8 @@ def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", externa
         entry_points: Files to start from, relative to the package. For the
             browser, esbuild copies an `.html` entry point to the output.
         srcs: The entry points and every source file that they can reach.
-        deps: npm packages that the sources import, for example
-            `:node_modules/react`.
+        deps: What the sources import: npm packages, for example
+            `:node_modules/react`, and `js_library` targets of the repository.
         platform: `browser` for a page: the output is a classic script. `node`
             for a Node.js or Electron main program: the output is a CommonJS
             file with the extension `.cjs`.
@@ -83,8 +83,9 @@ def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], **kwargs):
         tsconfig: The compiler settings of the package. It must extend
             `//tools/js:tsconfig.base.json`, and its `include` selects the
             sources.
-        deps: npm packages that the sources import, with their type packages,
-            for example `:node_modules/@types/react`.
+        deps: What the sources import: npm packages with their type packages,
+            for example `:node_modules/@types/react`, and `js_library` targets
+            of the repository.
         **kwargs: Passed to the underlying js_run_binary target.
     """
     typescript_bin.tsc(

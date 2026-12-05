@@ -23,6 +23,10 @@ only the page changed, the window loads the page again.
 
 No automated test starts the app, because Electron needs a desktop.
 
+The page gets its heading from [`//modules/js_lib`](../js_lib/BUILD). To use a
+library of the repository, add its target to `deps` and import its file with a
+relative path, as [`page/app.tsx`](page/app.tsx) does.
+
 The `electron` package in [`package.json`](package.json) supplies only the type
 declarations. The Electron program comes from the archives in
 [`electron_segment.MODULE.bazel`](../../tools/electron/electron_segment.MODULE.bazel).
