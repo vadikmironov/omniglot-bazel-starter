@@ -6,6 +6,10 @@ load("@buildifier_prebuilt//:rules.bzl", "buildifier")
 load("@gazelle//:def.bzl", "gazelle")
 # --- END feature:publish,lint ---
 
+# --- BEGIN lang:js ---
+load("@npm//:defs.bzl", "npm_link_all_packages")
+# --- END lang:js ---
+
 # --- BEGIN feature:lint ---
 load("@rules_go//go:def.bzl", "nogo")
 # --- END feature:lint ---
@@ -99,6 +103,12 @@ exports_files(
 # Reference: https://go.dev/doc/modules/gomod-ref
 exports_files(["go.mod"])
 # --- END lang:go ---
+
+# --- BEGIN lang:js ---
+# The npm packages of the root package.json: the tools that the rules in
+# //tools/js and the formatter use.
+npm_link_all_packages(name = "node_modules")
+# --- END lang:js ---
 
 # --- BEGIN feature:lint ---
 # Static analysis tool for Go code (nogo; part of the lint feature). Registered

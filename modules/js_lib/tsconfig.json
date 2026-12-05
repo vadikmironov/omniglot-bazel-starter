@@ -1,0 +1,12 @@
+{
+  "extends": "../../tools/js/tsconfig.base.json",
+  "compilerOptions": {
+    // Node.js runs the test with the types removed. Thus an import has the
+    // extension `.ts`, and the code has no syntax that needs a compiler.
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts", "tests/**/*.ts"]
+}

@@ -12,5 +12,6 @@
     "^go mod tidy$",
     "^bazel run --repo_env=REPIN=1 --repo_env=ANDROID_HOME= @omniglot-bazel-starter_maven_dependencies//:pin$",
     "^bazel mod deps --lockfile_mode=update$",
+    "^bazel run //tools/js:pnpm_lock$",
   ],
 }

@@ -13,7 +13,7 @@ from bootstrap.manifest import (
 )
 
 # All language keys defined in the manifest.
-ALL_LANGUAGES = {"python", "cpp", "rust", "java", "go"}
+ALL_LANGUAGES = {"python", "cpp", "rust", "java", "go", "js"}
 
 # Expected labels for each language.
 EXPECTED_LABELS = {
@@ -22,6 +22,7 @@ EXPECTED_LABELS = {
     "rust": "Rust",
     "java": "Java",
     "go": "Go",
+    "js": "JavaScript / TypeScript",
 }
 
 # Palantir file that should always be excluded.
@@ -60,7 +61,7 @@ class TestLoadManifest(unittest.TestCase):
         self.assertEqual(self.manifest.default_module_dir, "modules")
 
     def test_languages_all_present(self) -> None:
-        """Exactly the expected 5 languages are defined with correct labels."""
+        """Exactly the expected 6 languages are defined with correct labels."""
         self.assertEqual(set(self.manifest.languages.keys()), ALL_LANGUAGES)
         for key, expected_label in EXPECTED_LABELS.items():
             self.assertEqual(self.manifest.languages[key].label, expected_label)

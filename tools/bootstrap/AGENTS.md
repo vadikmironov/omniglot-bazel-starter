@@ -251,6 +251,15 @@ than the usual folded string precisely so the marker lines are comments, not con
   that need *both*, use a multi-condition tag (`feature:lint lang:python`). For whole,
   marker-less config files (`.nogo_config.json`, `.pmd.xml`,
   `.spotbugs-exclude.xml`) use `[exclude.when_feature_absent].lint`.
+- **`js` cannot gate its dependency manifest.** `package.json` is JSON, which has no
+  comments, so it can hold neither section markers nor a user-managed region. The root
+  `package.json` therefore holds only the starter's tools and is a plain copy that a
+  re-bootstrap replaces. A repo's own dependencies live in the `package.json` of each
+  package. `pnpm-workspace.yaml` lists the package directories in its user-managed
+  region, and the scaffolder rewrites its `modules/*` entry for a renamed code dir.
+  `pnpm-lock.yaml` is a `[seed]`. `//tools/js:pnpm_lock` loads nothing from `@npm`, so
+  the lock refresh runs when the lock is absent or stale. `REPO.bazel` ignores every
+  `node_modules` directory, so a new package needs no `.bazelignore` entry.
 - A **test ships like the code it pins**: if its subject gates helpers behind `lang:`
   markers, the test needs the same markers and its own `composite_files` entry —
   `tools/profile/tests/test_engine.py` mirrors `engine.py`'s per-language bench sections.
@@ -282,7 +291,7 @@ teardown the bootstrap tool runs when `lint` is dropped on re-bootstrap.
   in `lang:X` markers; add a `[composite_language_files]` entry; add a gazelle generator
   `tools/lint/gazelle/X.go` and register it under `[features.lint.composite_language_files].X`
   (so it ships only with lint **and** that language), plus its `lang:X` block in
-  `gazelle/{BUILD,kinds.go,generate.go}`. The 31-subset scaffolder tests cover it automatically.
+  `gazelle/{BUILD,kinds.go,generate.go}`. The 63-subset scaffolder tests cover it automatically.
 - **New feature**: add `[features.X]` (+ `requires`); wrap its content in `feature:X`
   markers across composite files; optionally add a `_FEATURE_FINALIZERS` entry.
 - **Gate a lint-only config file**: add it to `[exclude.when_feature_absent].lint`.

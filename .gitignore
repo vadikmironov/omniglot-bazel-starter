@@ -311,6 +311,13 @@ poetry.toml
 go.work
 # --- END lang:go ---
 
+# --- BEGIN lang:js ---
+### Node.js ###
+# Bazel keeps the npm packages in its output tree. A package manager that runs
+# outside Bazel, for example for an editor, writes them here.
+node_modules/
+# --- END lang:js ---
+
 # --- BEGIN feature:coverage ---
 # Local HTML coverage report (bazel run //tools/coverage:report)
 /coverage-html/

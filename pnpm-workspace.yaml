@@ -1,0 +1,20 @@
+# pnpm reads its settings from this file.
+
+# pnpm refuses a package release that is less than 7 days old. The value is in
+# minutes.
+minimumReleaseAge: 10080
+
+# --- BEGIN user-managed ---
+# Your own pnpm settings. A re-bootstrap keeps this region.
+
+# Each directory in this list that has a package.json is a package with its own
+# dependencies.
+packages:
+  - tools/js/tests
+  - modules/*
+
+# rules_js fails if this setting is absent. If a dependency has an install
+# script, add the package here with the value `false`, and the script does not
+# run.
+allowBuilds: {}
+# --- END user-managed ---

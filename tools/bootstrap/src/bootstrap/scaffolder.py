@@ -34,6 +34,7 @@ from bootstrap.processor import filter_sections, has_user_region, splice_user_re
 
 _PUBLISH_TOML = ".publish.toml"
 _BAZELRC = ".bazelrc"
+_PNPM_WORKSPACE = "pnpm-workspace.yaml"
 _SOURCE_MODULE_DIR = "modules"
 
 # The starter README is rendered (not copied) from a section-markered template
@@ -197,6 +198,13 @@ def scaffold_repo(
                 filtered = filtered.replace(
                     f"--per_file_copt={_SOURCE_MODULE_DIR}/",
                     f"--per_file_copt={module_dir}/",
+                )
+            elif rel == _PNPM_WORKSPACE:
+                # The package list finds a repo's packages by module-dir
+                # prefix; track a renamed module dir.
+                filtered = filtered.replace(
+                    f"- {_SOURCE_MODULE_DIR}/*",
+                    f"- {module_dir}/*",
                 )
         dst = target_path / rel
         managed.add(rel)
@@ -501,6 +509,12 @@ _LOCK_REFRESH_COMMANDS: list[tuple[str, str, list[str], dict[str, str]]] = [
         "go",
         "Go module tidy",
         ["bazel", "run", "@rules_go//go", "--", "mod", "tidy"],
+        {},
+    ),
+    (
+        "js",
+        "pnpm lock",
+        ["bazel", "run", "//tools/js:pnpm_lock"],
         {},
     ),
 ]

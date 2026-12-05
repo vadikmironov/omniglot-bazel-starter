@@ -1,6 +1,6 @@
 # omniglot-bazel-starter
 
-> A bzlmod-based Bazel polyglot monorepo starter — speaks Python, Rust, C++, Java, and Go out of the box.
+> A bzlmod-based Bazel polyglot monorepo starter — speaks Python, Rust, C++, Java, Go, and JavaScript/TypeScript out of the box.
 
 An opinionated template for teams standing up a new Bazel monorepo and immediately hitting the question *"…but how do we do this in every language at once?"*. Fork it, prune the languages you don't need, and keep the patterns that stayed.
 
@@ -8,7 +8,7 @@ An opinionated template for teams standing up a new Bazel monorepo and immediate
 
 - **Hermetic toolchains** for every language, with swappable variants (GCC/Clang, Corretto 17/21/25, Python 3.13, …)
 - **Cross-language interop** — working examples of C++ extensions embedded in Python, and Python runtimes bootstrapped from C++
-- **Unified lint / format** pipeline via [`aspect_rules_lint`](https://github.com/aspect-build/rules_lint) — ruff, ty, clippy, clang-tidy, clang-format, PMD, spotbugs, rustfmt, gofumpt, buildifier
+- **Unified lint / format** pipeline via [`aspect_rules_lint`](https://github.com/aspect-build/rules_lint) — ruff, ty, clippy, clang-tidy, clang-format, PMD, spotbugs, rustfmt, gofumpt, Prettier, buildifier
 - **Cross-language profiling** — CPU + memory flamegraphs from tagged bench targets through a hermetic capture → pprof → [inferno](https://github.com/jonhoo/inferno) pipeline, with a Gazelle extension generating the workload targets and an opt-in host-`perf` sampler
 - **Publishing infrastructure** — a Gazelle extension auto-generates `:publish` targets for Maven / PyPI / generic registries (Artifactory, Nexus, Gitea)
 - **Cross-platform CI** — Linux, macOS arm64, Windows — with [BuildBuddy](https://www.buildbuddy.io/) remote caching
@@ -22,6 +22,8 @@ Each supported language follows the same three-part pattern so you see *patterns
 - `modules/<lang>_app` — a minimal app
 - `modules/<lang>_lib` — a library with tests
 - `modules/<lang>_app_with_ext_dep` — the same app pulling an external dependency
+
+JavaScript and TypeScript have one module, `modules/js_lib`.
 
 One hop from any *"how do I do X in `<lang>`?"* question to a working example. The per-language sections below go deeper on each ruleset, toolchain story, external-dependency management, lint pipeline, and interop examples — read the one you care about.
 
@@ -41,7 +43,7 @@ bazel run //tools/bootstrap -- --review
 It walks you through:
 
 - **Target directory** and **repository name** — the module name is rewritten everywhere
-- **Languages** — any subset of Python, Rust, C++, Java, Go
+- **Languages** — any subset of Python, Rust, C++, Java, Go, JavaScript/TypeScript
 - **Optional features** — `lint` (the full static-analysis pipeline), `remote caching` and `publish`; each auto-adds the languages it requires
 - **Code directory** — the top-level dir that holds your modules/services/apps
 
@@ -119,6 +121,19 @@ External dependencies are managed via `go.mod` and Gazelle's `go_deps` extension
 
 [aspect_rules_lint](https://github.com/aspect-build/rules_lint/blob/main/README.md) is configured with [gofumpt](https://github.com/mvdan/gofumpt) for formatting (a stricter superset of gofmt). Static analysis is provided via [nogo](https://github.com/bazel-contrib/rules_go/blob/master/go/nogo.rst), which integrates Go's built-in vet tool and custom analyzers directly into the build process, catching issues at compile time rather than as a separate lint step.
 
+## JavaScript and TypeScript
+
+[rules_js](https://github.com/aspect-build/rules_js) supplies Node.js and [pnpm](https://pnpm.io/), so the machine needs neither. [rules_esbuild](https://github.com/aspect-build/rules_esbuild) supplies the bundler. The rules in [`tools/js/defs.bzl`](tools/js/defs.bzl) use them:
+
+- `ts_check` does a type check of TypeScript sources with `tsc`. A type error fails the build.
+- `js_bundle` makes a bundle of TypeScript, TSX, JavaScript and CSS with esbuild, for a browser page or for Node.js.
+
+The repository is a pnpm workspace. The root [`package.json`](package.json) contains only the tools: TypeScript and Prettier. A package that has dependencies of its own has its own `package.json`, and [`pnpm-workspace.yaml`](pnpm-workspace.yaml) lists the directories that can contain a package. In the `BUILD` file of such a package, `npm_link_all_packages(name = "node_modules")` makes each dependency available as `:node_modules/<name>`. One [`pnpm-lock.yaml`](pnpm-lock.yaml) locks all the packages. After a change to a `package.json`, run `bazel run //tools/js:pnpm_lock`. pnpm refuses a package release that is less than 7 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`).
+
+[`modules/js_lib`](modules/js_lib/BUILD) is a TypeScript library with a test. Node.js removes the types when it loads the test file, so the test needs no bundle. [`tools/js/tests`](tools/js/tests/BUILD) shows `js_bundle` with React.
+
+[aspect_rules_lint](https://github.com/aspect-build/rules_lint/blob/main/README.md) is configured with [Prettier](https://prettier.io/) as the formatter for TypeScript, JavaScript, JSON, CSS and HTML. [`.prettierignore`](.prettierignore) lists the files that Prettier does not format. The starter has no linter for TypeScript.
+
 ## Developer Setup
 
 ### Install Bazelisk
@@ -181,12 +196,13 @@ bazel run //tools/python:lock.update                                  # Python �
 REPIN=1 bazel run @omniglot-bazel-starter_maven_dependencies//:pin    # Java   — Maven artifacts
 CARGO_BAZEL_REPIN=1 bazel fetch @crates//...                          # Rust   — tools/rust/Cargo.toml
 bazel run @rules_go//go -- mod tidy                                   # Go     — go.mod / go.sum
+bazel run //tools/js:pnpm_lock                                        # JS/TS  — package.json files
 bazel mod tidy                                                        # Bazel  — use_repo() calls in the MODULE segments
 ```
 
 ### Dependency Updates
 
-[Renovate](https://docs.renovatebot.com/) watches every manifest — `bazel_dep` versions in the MODULE segments, `tools/rust/Cargo.toml`, `go.mod`, the Maven artifact list, `tools/python/pyproject.toml` (refreshed as a whole `uv.lock` via lock-file maintenance, since the names there are unpinned), and the `oci.pull` image digests — and opens a PR per update. It runs self-hosted from [`.github/workflows/renovate.yml`](.github/workflows/renovate.yml), which regenerates `MODULE.bazel.lock`, `go.sum` and `maven_install.json` before each commit (setup in [`.github/workflows/README.md`](.github/workflows/README.md)). CI validates each one like any other change; merge when green. To try one locally first:
+[Renovate](https://docs.renovatebot.com/) watches every manifest — `bazel_dep` versions in the MODULE segments, `tools/rust/Cargo.toml`, `go.mod`, the Maven artifact list, the `package.json` files, `tools/python/pyproject.toml` (refreshed as a whole `uv.lock` via lock-file maintenance, since the names there are unpinned), and the `oci.pull` image digests — and opens a PR per update. It runs self-hosted from [`.github/workflows/renovate.yml`](.github/workflows/renovate.yml), which regenerates `MODULE.bazel.lock`, `go.sum`, `maven_install.json` and `pnpm-lock.yaml` before each commit (setup in [`.github/workflows/README.md`](.github/workflows/README.md)). CI validates each one like any other change; merge when green. To try one locally first:
 
 ```bash
 gh pr checkout <number>       # e.g. gh pr checkout 49
@@ -203,6 +219,7 @@ git switch -c build/<dep>-<version> main
 #    Rust          — tools/rust/Cargo.toml           Python — tools/python/pyproject.toml
 #    Go            — bazel run @rules_go//go -- get <module>@<version>
 #    Java          — artifacts in tools/java/java_segment.MODULE.bazel
+#    JS/TS         — the package.json of the package
 #    OCI images    — oci.pull digests in tools/publish/publish_segment.MODULE.bazel
 # 2. Regenerate the matching lock ("Regenerate dependency locks" above)
 

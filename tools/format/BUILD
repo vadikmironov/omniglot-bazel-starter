@@ -10,6 +10,10 @@
 load("@aspect_rules_lint//format:defs.bzl", "format_multirun")
 
 # --- END lang:core ---
+# --- BEGIN lang:js ---
+load("@npm//:prettier/package_json.bzl", prettier_bin = "bin")
+
+# --- END lang:js ---
 # --- BEGIN exclude ---
 load("@rules_java//java:defs.bzl", "java_binary")
 
@@ -76,6 +80,15 @@ sh_binary(
 )
 # --- END lang:java ---
 
+# --- BEGIN lang:js ---
+prettier_bin.prettier_binary(
+    name = "prettier",
+    # The formatter does not run as a build action, and rules_js stops a program
+    # that has no value for this variable.
+    env = {"BAZEL_BINDIR": "."},
+)
+# --- END lang:js ---
+
 # --- BEGIN lang:core ---
 # see an example of a format_multirun for all supported languages here:
 # https://github.com/aspect-build/rules_lint/blob/main/example/tools/format/BUILD.bazel#L66
@@ -86,9 +99,15 @@ format_multirun(
     c = "@llvm_toolchain_llvm//:bin/clang-format",
     cc = "@llvm_toolchain_llvm//:bin/clang-format",
     # --- END lang:cpp ---
+    # --- BEGIN lang:js ---
+    css = ":prettier",
+    # --- END lang:js ---
     # --- BEGIN lang:go ---
     go = "@aspect_rules_lint//format:gofumpt",
     # --- END lang:go ---
+    # --- BEGIN lang:js ---
+    html = ":prettier",
+    # --- END lang:js ---
     # --- BEGIN exclude ---
     #
     # Please see above the definition of :java-format_not_used rule and reasons why
@@ -103,6 +122,10 @@ format_multirun(
     # --- BEGIN lang:java ---
     java = ":java-format_clang_format_wrapper",
     # --- END lang:java ---
+    # --- BEGIN lang:js ---
+    # Prettier also formats TypeScript and JSON files.
+    javascript = ":prettier",
+    # --- END lang:js ---
     # --- BEGIN lang:python ---
     python = "@aspect_rules_lint//format:ruff",
     # --- END lang:python ---

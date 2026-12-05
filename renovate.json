@@ -50,6 +50,20 @@
       "groupName": "cargo crates"
     },
     {
+      "description": "An npm update waits until the release is 7 days old, the same limit as minimumReleaseAge in pnpm-workspace.yaml. The pnpm that Bazel pins writes pnpm-lock.yaml, not Renovate, so the lock comes from the pnpm version that rules_js reads. MODULE.bazel.lock does not record pnpm-lock.yaml, so no refresh of that lock follows.",
+      "matchManagers": ["npm"],
+      "groupName": "npm packages",
+      "minimumReleaseAge": "7 days",
+      "skipArtifactsUpdate": true,
+      "postUpgradeTasks": {
+        "commands": ["bazel run //tools/js:pnpm_lock"],
+        "executionMode": "branch",
+        "installTools": {
+          "bazelisk": {}
+        }
+      }
+    },
+    {
       "description": "Bazel module bumps all land in one MODULE.bazel.lock refresh, so they group — except the maven_install artifacts, which need a repin, and the modules carrying local patches; both are split out below.",
       "matchManagers": ["bazel-module"],
       "groupName": "bazel modules"

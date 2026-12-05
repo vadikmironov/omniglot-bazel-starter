@@ -5,7 +5,7 @@ The authoritative, detailed guidance lives in **[CLAUDE.md](CLAUDE.md)** — rea
 
 ## Essentials
 
-A Bazel (bzlmod) polyglot monorepo — Python, Rust, C++, Java, Go. Drive everything through Bazel:
+A Bazel (bzlmod) polyglot monorepo — Python, Rust, C++, Java, Go, JavaScript/TypeScript. Drive everything through Bazel:
 
 ```bash
 bazel build //...                          # build all targets

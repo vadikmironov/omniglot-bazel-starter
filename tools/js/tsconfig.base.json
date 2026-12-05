@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+
+    // esbuild compiles each file alone. These two settings reject code that
+    // needs other files to compile.
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+
+    // tsc cannot resolve the import of a style sheet, for example
+    // `import "./page.css"`. esbuild reports such an import if the file is
+    // missing.
+    "noUncheckedSideEffectImports": false,
+
+    "noEmit": true,
+    "skipLibCheck": true
+  }
+}

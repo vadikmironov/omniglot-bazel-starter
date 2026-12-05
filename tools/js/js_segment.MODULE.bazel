@@ -1,0 +1,27 @@
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+
+# There is no node.toolchain() call, so the Node.js version is the default of
+# this rules_nodejs release.
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+
+# There is no pnpm.pnpm() tag, so the pnpm version is the default of this
+# rules_js release.
+pnpm = use_extension("@aspect_rules_js//npm:extensions.bzl", "pnpm")
+use_repo(pnpm, "pnpm")
+
+npm = use_extension("@aspect_rules_js//npm:extensions.bzl", "npm")
+npm.npm_translate_lock(
+    name = "npm",
+    pnpm_lock = "//:pnpm-lock.yaml",
+)
+use_repo(npm, "npm")
+
+bazel_dep(name = "aspect_rules_esbuild", version = "0.27.1")
+
+# Renovate does not update `esbuild_version`. The version must be in the list of
+# this rules_esbuild release: esbuild/private/versions.bzl.
+esbuild = use_extension("@aspect_rules_esbuild//esbuild:extensions.bzl", "esbuild")
+esbuild.toolchain(esbuild_version = "0.28.0")
+use_repo(esbuild, "esbuild_toolchains")
+
+register_toolchains("@esbuild_toolchains//:all")

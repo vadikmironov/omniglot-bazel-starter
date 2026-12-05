@@ -1,6 +1,6 @@
-"""Scaffolding correctness tests — all 31 non-empty language subsets.
+"""Scaffolding correctness tests — all 63 non-empty language subsets.
 
-For each of the 31 non-empty subsets of {python, cpp, rust, java, go},
+For each of the 63 non-empty subsets of {python, cpp, rust, java, go, js},
 scaffolds a repository into a temporary directory and verifies:
   - Core files are always present
   - Language-specific files are present if selected
@@ -31,7 +31,7 @@ from bootstrap.manifest import (
 from bootstrap.processor import has_user_region
 from bootstrap.scaffolder import scaffold_repo
 
-LANGUAGES = ["python", "cpp", "rust", "java", "go"]
+LANGUAGES = ["python", "cpp", "rust", "java", "go", "js"]
 TEST_REPO_NAME = "test_repo"
 TEST_MODULE_DIR = "modules"
 
@@ -44,6 +44,7 @@ MODULE_SEGMENT_MARKERS: dict[str, str] = {
     "rust": "rust_segment.MODULE.bazel",
     "java": "java_segment.MODULE.bazel",
     "go": "go_segment.MODULE.bazel",
+    "js": "js_segment.MODULE.bazel",
 }
 
 # MODULE.bazel: LLVM segment (shared by cpp and java)
@@ -59,6 +60,7 @@ FORMAT_PARAM_MARKERS: dict[str, str] = {
     "rust": "rustfmt",
     "java": "clang_format_wrapper",
     "go": "gofumpt",
+    "js": 'javascript = ":prettier"',
 }
 
 # Palantir markers that must be absent from all output
@@ -877,7 +879,7 @@ class TestScaffolder(unittest.TestCase):
     def test_module_labels_resolve_with_features(self) -> None:
         """MODULE-file labels resolve under feature selections too.
 
-        The 31 language subsets run featureless, so a file referenced only from
+        The 63 language subsets run featureless, so a file referenced only from
         a ``feature:`` section (the publish and coverage segments) is
         exercised here: every feature at once, each
         feature that gates a MODULE reference alone, and the empty selection.
@@ -931,7 +933,7 @@ class TestScaffolder(unittest.TestCase):
                     self.assertEqual(fingerprint, file_fingerprint(target / rel), rel)
 
 
-# ── Dynamic test generation for all 31 non-empty subsets ─────────────
+# ── Dynamic test generation for all 63 non-empty subsets ─────────────
 
 
 def _make_test(combo: tuple[str, ...]):  # type: ignore[type-arg]

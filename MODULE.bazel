@@ -140,3 +140,10 @@ include("//tools/java:java_segment.MODULE.bazel")
 #
 include("//tools/go:go_segment.MODULE.bazel")
 # --- END lang:go ---
+
+# --- BEGIN lang:js ---
+#
+# JavaScript and TypeScript bazel modules shard
+#
+include("//tools/js:js_segment.MODULE.bazel")
+# --- END lang:js ---
