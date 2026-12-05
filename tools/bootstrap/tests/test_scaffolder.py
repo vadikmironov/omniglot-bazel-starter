@@ -533,6 +533,15 @@ class TestScaffolder(unittest.TestCase):
         self.assertFalse((target / "modules").exists(), "default modules/ dir should not be created")
         self._assert_publish_toml_content(target, module_dir="services")
 
+    def test_module_dir_override_rewrites_pnpm_packages(self) -> None:
+        """A non-default *module_dir* is tracked in the package list of
+        pnpm-workspace.yaml, so pnpm finds a package.json under the renamed dir."""
+        workspace = (self._scaffold({"js"}, module_dir="services") / "pnpm-workspace.yaml").read_text()
+        self.assertIn("  - services/*\n", workspace)
+        self.assertNotIn("modules/", workspace)
+        default = (self._scaffold({"js"}) / "pnpm-workspace.yaml").read_text()
+        self.assertIn("  - modules/*\n", default)
+
     def test_module_dir_override_rewrites_bazelrc_analyzer_scope(self) -> None:
         """A non-default *module_dir* is tracked in .bazelrc's gcc_analyzer
         per_file_copt, so -fanalyzer still scopes to first-party C++. The line
