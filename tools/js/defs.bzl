@@ -17,6 +17,9 @@ def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", externa
     esbuild takes its compiler settings from `//tools/js:tsconfig.base.json`. It
     does not read the tsconfig.json of a package.
 
+    Bazel on Windows on ARM64 skips the target, because rules_esbuild has no
+    esbuild program for that host.
+
     Args:
         name: Name of the target and of the output directory.
         entry_points: Files to start from, relative to the package. For the
@@ -43,6 +46,10 @@ def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", externa
     esbuild(
         name = name,
         srcs = srcs,
+        target_compatible_with = kwargs.pop("target_compatible_with", []) + select({
+            Label("//tools/js:windows_arm64"): ["@platforms//:incompatible"],
+            "//conditions:default": [],
+        }),
         config = config,
         entry_points = entry_points,
         external = external,

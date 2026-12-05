@@ -8,6 +8,14 @@ config_setting(
     values = {"compilation_mode": "opt"},
 )
 
+config_setting(
+    name = "windows_arm64",
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:arm64",
+    ],
+)
+
 js_library(
     name = "tsconfig_base",
     srcs = ["tsconfig.base.json"],
