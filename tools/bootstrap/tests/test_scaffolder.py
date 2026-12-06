@@ -29,7 +29,7 @@ from bootstrap.manifest import (
     resolve_files,
 )
 from bootstrap.processor import has_user_region
-from bootstrap.scaffolder import scaffold_repo
+from bootstrap.scaffolder import _is_text_file, scaffold_repo
 
 LANGUAGES = ["python", "cpp", "rust", "java", "go", "js"]
 TEST_REPO_NAME = "test_repo"
@@ -239,6 +239,47 @@ class TestScaffolder(unittest.TestCase):
             self.assertTrue(precommit.exists(), ".pre-commit-config.yaml missing with python")
         else:
             self.assertFalse(precommit.exists(), ".pre-commit-config.yaml present without python")
+
+    def _assert_js_wiring(self, target: Path, selected: set[str]) -> None:
+        """The js root configs and the js wiring in the always-shipped files are
+        present with js and absent without it. No electron feature here, so
+        nothing of it may show."""
+        js = "js" in selected
+        for rel in ("pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"):
+            self.assertEqual((target / rel).exists(), js, f"{rel} present={not js} with js={js}")
+        self.assertEqual("npm_link_all_packages" in (target / "BUILD").read_text(), js, "root BUILD npm link")
+        self.assertEqual("node_modules/" in (target / ".gitignore").read_text(), js, ".gitignore node_modules")
+        readme = (target / "README.md").read_text()
+        self.assertEqual("## JavaScript and TypeScript" in readme, js, "README js section")
+        self.assertEqual("bazel run //tools/js:pnpm_lock" in readme, js, "README pnpm lock command")
+        self.assertFalse((target / "tools" / "electron").exists(), "tools/electron leaked without the feature")
+        self.assertNotIn("electron", (target / "MODULE.bazel").read_text().lower())
+        self.assertNotIn("### Electron", readme)
+        if not js:
+            return
+
+        # Bazel accepts repo() only as the first statement of REPO.bazel, so the
+        # region for it must stay above the starter's own statement.
+        repo_bazel = (target / "REPO.bazel").read_text()
+        self.assertTrue(has_user_region(repo_bazel), "REPO.bazel missing user-managed region")
+        self.assertLess(repo_bazel.index("END user-managed"), repo_bazel.index("ignore_directories("))
+
+        workspace = (target / "pnpm-workspace.yaml").read_text()
+        self.assertTrue(has_user_region(workspace), "pnpm-workspace.yaml missing user-managed region")
+        self.assertIn("minimumReleaseAge:", workspace)
+        # The starter's package directories are above the region, so a
+        # re-bootstrap can refresh them; allowBuilds is inside, for the repo.
+        self.assertLess(workspace.index("  - tools/js/tests\n"), workspace.index("BEGIN user-managed"))
+        self.assertLess(workspace.index("/*\n"), workspace.index("BEGIN user-managed"))
+        self.assertLess(workspace.index("BEGIN user-managed"), workspace.index("allowBuilds:"))
+        self.assertLess(workspace.index("allowBuilds:"), workspace.index("END user-managed"))
+        self.assertTrue((target / "tools" / "js" / "tests" / "package.json").is_file())
+
+        # Prettier skips the Maven lock only where there is one.
+        ignore = (target / ".prettierignore").read_text()
+        self.assertTrue(has_user_region(ignore), ".prettierignore missing user-managed region")
+        self.assertEqual("tools/java/maven_install.json" in ignore, "java" in selected)
+        self.assertFalse(ignore.startswith("\n"), ".prettierignore starts with a blank line")
 
     def _assert_readme_generated(self, target: Path, selected: set[str], features: set[str]) -> None:
         """A starter README is generated with a preserved user-managed intro and
@@ -490,6 +531,7 @@ class TestScaffolder(unittest.TestCase):
         self._assert_excluded_files_absent(target)
         self._assert_setup_present(target)
         self._assert_conditional_root_configs(target, selected)
+        self._assert_js_wiring(target, selected)
         self._assert_readme_generated(target, selected, set())
 
         # Content correctness
@@ -536,9 +578,11 @@ class TestScaffolder(unittest.TestCase):
     def test_module_dir_override_rewrites_pnpm_packages(self) -> None:
         """A non-default *module_dir* is tracked in the package list of
         pnpm-workspace.yaml, so pnpm finds a package.json under the renamed dir."""
-        workspace = (self._scaffold({"js"}, module_dir="services") / "pnpm-workspace.yaml").read_text()
+        target = self._scaffold({"js"}, module_dir="services")
+        workspace = (target / "pnpm-workspace.yaml").read_text()
         self.assertIn("  - services/*\n", workspace)
         self.assertNotIn("modules/", workspace)
+        self.assertIn("`services/my_app/package.json`", (target / "README.md").read_text())
         default = (self._scaffold({"js"}) / "pnpm-workspace.yaml").read_text()
         self.assertIn("  - modules/*\n", default)
 
@@ -772,10 +816,35 @@ class TestScaffolder(unittest.TestCase):
         self.assertNotIn("electron", (off / "MODULE.bazel").read_text())
         self.assertNotIn("### Electron", (off / "README.md").read_text())
 
+    def test_shipped_js_files_are_text_for_the_repo_rename(self) -> None:
+        """The repo rename skips a file whose type it does not know as text, so
+        each js and electron file that ships must be of a known type."""
+        target = self._scaffold({"js"}, features={"electron"})
+        root_files = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"}
+        shipped = [
+            rel
+            for rel in read_bootstrap_inventory(target) or {}
+            if rel in root_files or rel.startswith(("tools/js/", "tools/electron/"))
+        ]
+        self.assertTrue(root_files <= set(shipped))
+        self.assertTrue(any(rel.endswith(".tsx") for rel in shipped))
+        for rel in shipped:
+            self.assertTrue(_is_text_file(target / rel), f"{rel} would keep the starter's name")
+
     def test_electron_feature_promotes_js(self) -> None:
         """electron requires js: selecting it alone ships the js language."""
         languages = effective_languages(self.manifest, set(), {"electron"})
         self.assertEqual(languages, {"js"})
+
+        languages = effective_languages(self.manifest, {"python"}, {"electron"})
+        target = self._scaffold(languages, features={"electron"})
+        module_bazel = (target / "MODULE.bazel").read_text()
+        for segment in ("python_segment", "js_segment", "electron_segment"):
+            self.assertIn(f"{segment}.MODULE.bazel", module_bazel)
+        for rel in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tools/js/defs.bzl"):
+            self.assertTrue((target / rel).is_file(), f"{rel} missing: electron did not bring js in")
+        self._assert_no_markers(target)
+        self._assert_module_labels_resolve(target)
 
     def test_ruff_publish_ignores_need_lint_and_publish(self) -> None:
         """The .ruff.toml publish per-file-ignores require lint AND publish (AND tag)."""
@@ -811,6 +880,7 @@ class TestScaffolder(unittest.TestCase):
         self.assertIn("//tools/python:lock.update", content)  # python
         self.assertIn("@rules_go//go -- mod tidy", content)  # go
         self.assertNotIn("CARGO_BAZEL_REPIN", content)  # rust not selected
+        self.assertNotIn("//tools/js:pnpm_lock", content)  # js not selected
 
         lint_target = self._scaffold({"go"}, features={"lint"})
         self.assertIn("test_tag_filters=lint", (lint_target / "README.md").read_text())
@@ -902,6 +972,14 @@ class TestScaffolder(unittest.TestCase):
         target = self._scaffold({"rust"}, features={"custom_toolchains"})
         self.assertFalse((target / "tools" / "cpp" / "toolchains").exists())
         self.assertNotIn("## Custom Toolchains", (target / "README.md").read_text())
+
+    def test_custom_toolchains_noop_for_js(self) -> None:
+        """custom_toolchains with only js is a clean no-op, as it is for Rust:
+        rules_js always supplies Node.js and pnpm."""
+        target = self._scaffold({"js"}, features={"custom_toolchains"})
+        self.assertEqual(list((target / "tools").glob("*/toolchains")), [])
+        self.assertNotIn("## Custom Toolchains", (target / "README.md").read_text())
+        self._assert_no_markers(target)
 
     def test_module_labels_resolve_with_features(self) -> None:
         """MODULE-file labels resolve under feature selections too.

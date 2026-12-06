@@ -10,6 +10,7 @@ from bootstrap.manifest import (
     effective_languages,
     load_manifest,
     resolve_files,
+    selected_language_configs,
 )
 
 # All language keys defined in the manifest.
@@ -86,6 +87,17 @@ class TestLoadManifest(unittest.TestCase):
                     len(config.directories) > 0,
                     f"{lang_key} should have at least one tool directory",
                 )
+
+    def test_selected_language_configs_follow_manifest_order(self) -> None:
+        """The CLI prints its language lists from this: every language of the
+        manifest must come back, in the manifest's order, whatever the input order."""
+        every = selected_language_configs(self.manifest, sorted(ALL_LANGUAGES, reverse=True))
+        self.assertEqual([c.label for c in every], [c.label for c in self.manifest.languages.values()])
+        self.assertEqual(
+            [c.label for c in selected_language_configs(self.manifest, {"js", "python", "unknown"})],
+            ["Python", "JavaScript / TypeScript"],
+        )
+        self.assertEqual(selected_language_configs(self.manifest, set()), [])
 
     def test_core_files_nonempty(self) -> None:
         self.assertTrue(len(self.manifest.core_files) > 0)
@@ -166,6 +178,19 @@ class TestLoadManifest(unittest.TestCase):
         self.assertEqual(feat.composite_language_files, {})
         # It owns no conditional excludes either — purely marker-gated.
         self.assertNotIn("remote_cache", self.manifest.excluded_when_feature_absent)
+
+    def test_electron_feature(self) -> None:
+        """The electron feature requires js and owns only its tool directory.
+        The include of its MODULE segment is gated by a marker."""
+        self.assertIn("electron", self.manifest.features)
+        feat = self.manifest.features["electron"]
+        self.assertEqual(feat.requires, ["js"])
+        self.assertEqual(feat.directories, ["tools/electron"])
+        self.assertEqual(feat.files, [])
+        self.assertEqual(feat.composite_files, [])
+        self.assertEqual(feat.language_files, {})
+        self.assertEqual(feat.composite_language_files, {})
+        self.assertNotIn("electron", self.manifest.excluded_when_feature_absent)
 
     def test_feature_conditional_excludes(self) -> None:
         """Lint-only static-analysis artifacts are registered for conditional drop."""
@@ -270,6 +295,8 @@ class TestLoadManifest(unittest.TestCase):
         self.assertIn("tools/java/java_segment.MODULE.bazel", clf.get("java", []))
         self.assertIn("go.mod", clf.get("go", []))
         self.assertIn("tools/go/go_segment.MODULE.bazel", clf.get("go", []))
+        # Composite for their user-managed regions.
+        self.assertEqual(clf.get("js"), ["pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"])
         # pre-commit is installed from the Python .venv, so it rides with Python.
         self.assertIn(".pre-commit-config.yaml", clf.get("python", []))
         # clang-format formats C++ and Java only — keyed by the cpp,java OR-tag.
@@ -283,6 +310,10 @@ class TestLoadManifest(unittest.TestCase):
         # merged along with go.mod instead (bootstrap.gomod), so it is no seed.
         self.assertIn("tools/python/uv.lock", self.manifest.seed_files)
         self.assertNotIn("go.sum", self.manifest.seed_files)
+        # The pnpm lock is a seed: the package.json of each package of the repo
+        # feeds it. The root package.json is the starter's and is not a seed.
+        self.assertIn("pnpm-lock.yaml", self.manifest.seed_files)
+        self.assertNotIn("package.json", self.manifest.seed_files)
 
     def test_original_name(self) -> None:
         self.assertEqual(self.manifest.original_name, "omniglot-bazel-starter")
@@ -317,6 +348,43 @@ class TestResolveFiles(unittest.TestCase):
         self.assertNotIn("tools/rust", resolved.directories)
         self.assertNotIn("tools/java", resolved.directories)
         self.assertNotIn("tools/go", resolved.directories)
+        self.assertNotIn("tools/js", resolved.directories)
+        self.assertNotIn("package.json", resolved.copy)
+
+    def test_resolve_js_only(self) -> None:
+        """Selecting only js includes the pnpm files and tools/js, and nothing of
+        the other languages or of the electron feature."""
+        resolved = resolve_files(self.manifest, {"js"})
+
+        for f in ("package.json", "pnpm-lock.yaml"):
+            self.assertIn(f, resolved.copy)
+        for f in ("pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"):
+            self.assertIn(f, resolved.composite)
+            self.assertNotIn(f, resolved.copy)
+        self.assertIn("tools/js", resolved.directories)
+
+        for d in ("tools/python", "tools/cpp", "tools/rust", "tools/java", "tools/go", "tools/electron"):
+            self.assertNotIn(d, resolved.directories)
+        for f in ("go.mod", ".ruff.toml", ".clang-format", ".pre-commit-config.yaml"):
+            self.assertNotIn(f, resolved.composite)
+
+        # No other language ships a js file.
+        others = resolve_files(self.manifest, ALL_LANGUAGES - {"js"})
+        for f in ("package.json", "pnpm-lock.yaml"):
+            self.assertNotIn(f, others.copy)
+        for f in ("pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"):
+            self.assertNotIn(f, others.composite)
+
+    def test_resolve_electron_feature(self) -> None:
+        """tools/electron ships with the feature and only then; the feature
+        brings the js files in even when js is not in the selection."""
+        self.assertIn("tools/electron", resolve_files(self.manifest, {"js"}, {"electron"}).directories)
+        self.assertNotIn("tools/electron", resolve_files(self.manifest, ALL_LANGUAGES).directories)
+
+        promoted = resolve_files(self.manifest, {"python"}, {"electron"})
+        self.assertIn("tools/js", promoted.directories)
+        self.assertIn("package.json", promoted.copy)
+        self.assertIn("pnpm-workspace.yaml", promoted.composite)
 
     def test_resolve_all_languages(self) -> None:
         """Selecting all languages (with lint, which owns the per-language
@@ -427,7 +495,7 @@ class TestResolveFiles(unittest.TestCase):
         self.assertIn(".clang-format", resolve_files(self.manifest, {"cpp"}).composite)
         self.assertIn(".clang-format", resolve_files(self.manifest, {"java"}).composite)
         self.assertIn(".clang-format", resolve_files(self.manifest, {"cpp", "java"}).composite)
-        for sel in ({"python"}, {"rust"}, {"go"}, {"python", "rust", "go"}):
+        for sel in ({"python"}, {"rust"}, {"go"}, {"js"}, {"python", "rust", "go", "js"}):
             self.assertNotIn(".clang-format", resolve_files(self.manifest, sel).composite, f"clang-format with {sel}")
 
     def test_resolve_clang_tidy_is_composite_for_cpp(self) -> None:
@@ -435,13 +503,13 @@ class TestResolveFiles(unittest.TestCase):
         resolved = resolve_files(self.manifest, {"cpp"})
         self.assertIn(".clang-tidy", resolved.composite)
         self.assertNotIn(".clang-tidy", resolved.copy)
-        for sel in ({"python"}, {"java"}, {"rust"}, {"go"}):
+        for sel in ({"python"}, {"java"}, {"rust"}, {"go"}, {"js"}):
             self.assertNotIn(".clang-tidy", resolve_files(self.manifest, sel).composite, f"clang-tidy with {sel}")
 
     def test_resolve_precommit_gated_on_python(self) -> None:
         """.pre-commit-config.yaml ships only when Python is selected."""
         self.assertIn(".pre-commit-config.yaml", resolve_files(self.manifest, {"python"}).composite)
-        for sel in ({"cpp"}, {"java"}, {"rust"}, {"go"}, {"cpp", "java", "rust", "go"}):
+        for sel in ({"cpp"}, {"java"}, {"rust"}, {"go"}, {"js"}, {"cpp", "java", "rust", "go", "js"}):
             self.assertNotIn(
                 ".pre-commit-config.yaml", resolve_files(self.manifest, sel).composite, f"pre-commit with {sel}"
             )

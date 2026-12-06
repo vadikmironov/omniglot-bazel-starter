@@ -21,6 +21,7 @@ from bootstrap.manifest import (
     resolve_files,
 )
 from bootstrap.processor import filter_sections, has_user_region
+from bootstrap.scaffolder import _LOCK_REFRESH_COMMANDS, _format_cmd
 
 # Expected language keys — any change here is intentional.
 EXPECTED_LANGUAGES = {"python", "cpp", "rust", "java", "go", "js"}
@@ -424,7 +425,9 @@ class TestKeyCompositeFiles(unittest.TestCase):
             "rust": "rustfmt",
             "java": "clang_format_wrapper",
             "go": "gofumpt",
+            "js": "prettier",
         }
+        self.assertEqual(set(expected_params), EXPECTED_LANGUAGES, "each language needs a formatter")
         for lang, param in expected_params.items():
             self.assertIn(
                 param,
@@ -500,6 +503,68 @@ class TestKeyCompositeFiles(unittest.TestCase):
             )
 
 
+class TestCliHasNoLanguageListOfItsOwn(unittest.TestCase):
+    """The CLI screens must take their languages from the manifest.
+
+    cli.py had a literal list of the first five language keys, so the review
+    screen left a sixth language out of its `Languages` line and listed none of
+    its files. The CLI needs a terminal and has no test of its own, hence this
+    check of its source.
+    """
+
+    def test_cli_names_no_language_key(self) -> None:
+        source_root = _find_source_root()
+        manifest = load_manifest(source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
+        cli = (source_root / "tools" / "bootstrap" / "src" / "bootstrap" / "cli.py").read_text()
+        for key in manifest.languages:
+            self.assertNotRegex(cli, rf"""["']{key}["']""", f"cli.py names the language key '{key}'")
+
+
+class TestLockRefreshMatchesReadme(unittest.TestCase):
+    """The lock refresh the CLI runs and the one the README documents are the same."""
+
+    source_root: Path
+    manifest: BootstrapManifest
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source_root = _find_source_root()
+        cls.manifest = load_manifest(cls.source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
+
+    def _template(self) -> str:
+        return (self.source_root / "tools" / "bootstrap" / "templates" / "README.md").read_text()
+
+    def test_each_refresh_command_is_in_the_section_of_its_language(self) -> None:
+        template = self._template()
+        for lang, _description, cmd, env_extras in _LOCK_REFRESH_COMMANDS:
+            self.assertIn(lang, self.manifest.languages)
+            command = _format_cmd([arg.replace("{repo}", self.manifest.original_name) for arg in cmd], env_extras)
+            with_lang = filter_sections(template, {lang}, set(), filename="README.md")
+            without = filter_sections(template, EXPECTED_LANGUAGES - {lang}, set(), filename="README.md")
+            self.assertIn(command, with_lang, f"README template has no lock command for {lang}")
+            self.assertNotIn(command, without, f"README lock command for {lang} is not gated by lang:{lang}")
+
+    def test_the_lockfile_sentence_is_gated_by_the_languages_that_have_a_lock(self) -> None:
+        sentence = "refresh its lockfile too"
+        with_lock = {lang for lang, *_ in _LOCK_REFRESH_COMMANDS}
+        template = self._template()
+        for lang in EXPECTED_LANGUAGES:
+            rendered = filter_sections(template, {lang}, set(), filename="README.md")
+            self.assertEqual(sentence in rendered, lang in with_lock, f"lockfile sentence for {lang}")
+
+    def test_each_seed_lock_has_a_refresh_command(self) -> None:
+        """A seed is a lock that the repo owns, so the tool must be able to refresh it."""
+        with_lock = {lang for lang, *_ in _LOCK_REFRESH_COMMANDS}
+        for rel in self.manifest.seed_files:
+            owners = {
+                lang
+                for lang, config in self.manifest.languages.items()
+                if rel in config.files or any(rel.startswith(f"{d}/") for d in config.directories)
+            }
+            self.assertTrue(owners, f"seed {rel} belongs to no language")
+            self.assertTrue(owners <= with_lock, f"seed {rel} of {sorted(owners)} has no lock refresh command")
+
+
 class TestReadmeTemplate(unittest.TestCase):
     """The generated-README template exists and has well-formed markers."""
 
@@ -528,9 +593,11 @@ class TestReadmeTemplate(unittest.TestCase):
         nested/mismatched markers) and never leaves a lang/feature marker behind,
         while the user-managed region always survives."""
         content = self._template_path().read_text()
+        manifest = load_manifest(self.source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
         all_langs = EXPECTED_LANGUAGES
-        all_feats = {"lint", "publish"}
-        for langs, feats in [(set(), set()), (all_langs, all_feats), ({"cpp"}, set())]:
+        all_feats = set(manifest.features)
+        selections = [(set(), set()), (all_langs, all_feats), ({"cpp"}, set()), ({"js"}, {"electron"})]
+        for langs, feats in selections:
             rendered = filter_sections(content, langs, feats, filename="README.md")
             self.assertNotRegex(
                 rendered,
@@ -538,6 +605,28 @@ class TestReadmeTemplate(unittest.TestCase):
                 f"leftover marker for langs={langs} feats={feats}",
             )
             self.assertTrue(has_user_region(rendered), f"user region lost for langs={langs} feats={feats}")
+
+    def test_template_sections_follow_the_selection(self) -> None:
+        """The js and electron sections show only for their owner."""
+        content = self._template_path().read_text()
+        cases = [
+            (set(), set(), False, False),
+            ({"js"}, set(), True, False),
+            ({"js"}, {"electron"}, True, True),
+            (EXPECTED_LANGUAGES - {"js"}, set(), False, False),
+        ]
+        for langs, feats, js, electron in cases:
+            rendered = filter_sections(content, langs, feats, filename="README.md")
+            self.assertEqual("## JavaScript and TypeScript" in rendered, js, f"js section for {langs} {feats}")
+            self.assertEqual("### Electron" in rendered, electron, f"electron section for {langs} {feats}")
+
+    def test_template_says_that_lint_has_no_js_linter(self) -> None:
+        """Remove this test and the note when the lint feature gets a js linter."""
+        content = self._template_path().read_text()
+        cases = [({"js", "go"}, {"lint"}, True), ({"js"}, set(), False), ({"go"}, {"lint"}, False)]
+        for langs, feats, expected in cases:
+            rendered = filter_sections(content, langs, feats, filename="README.md")
+            self.assertEqual("has no linter for TypeScript" in rendered, expected, f"lint note for {langs} {feats}")
 
 
 if __name__ == "__main__":

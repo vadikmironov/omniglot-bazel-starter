@@ -3,8 +3,6 @@
 # call only as the first statement of this file.
 # --- END user-managed ---
 
-# --- BEGIN lang:js ---
 # A package manager that runs outside Bazel, for example for an editor, writes
 # a `node_modules` directory in each package. Bazel must not read them.
 ignore_directories(["**/node_modules"])
-# --- END lang:js ---

@@ -34,7 +34,8 @@ subset of this repo into the target, rewrites the module name, `git init`s, and
   untracked ones no ignore rule matches), so `__pycache__` and the like stay
   behind while uncommitted work still ships. Outside a git checkout it ships
   everything. A `[seed]` file (a lock resolved from a manifest with a
-  user-managed region) ships only into a target without one: a kept seed stays
+  user-managed region or, for `pnpm-lock.yaml`, from the `package.json` of each
+  package of the repo) ships only into a target without one: a kept seed stays
   managed, so it is never an orphan, but is neither overwritten nor renamed.
   `_render_readme` filters `templates/README.md` for the
   selection, swaps the `{{code_dir}}` token, and writes `README.md` through the same
@@ -82,7 +83,7 @@ to `scaffold_repo` must add its path to the returned list —
 and `[orphans]` before it overwrites the marker, and `manifest.compute_orphans`
 returns every path in either that this run does not manage, is still on disk, and
 is not under the module dir. That covers a file the starter dropped or renamed
-(nine tool directories are copied wholesale, so this is common) and a deselected
+(the tool directories are copied wholesale, so this is common) and a deselected
 owner's files the user declined to prune. They are written to `[orphans]` with the
 fingerprint last *recorded*, not the current one: the next `[files]` no longer
 lists them, so without the table an orphan would be forgotten one run later, and
@@ -216,10 +217,11 @@ than the usual folded string precisely so the marker lines are comments, not con
 ## Language vs. feature gating (mental model)
 
 - **Formatters** (ruff-format, clang-format, rustfmt, gofumpt) come from toolchains /
-  Bazel binaries — always on per language, no external deps.
+  Bazel binaries — always on per language, no external deps. Prettier, for `js`, is the
+  exception: it is an npm package in the root `package.json`.
 - The **`lint` feature** owns *all* static analysis: the rules_lint aspects
   (ruff / ty / clang-tidy / clippy / pmd / spotbugs), bandit, Go `nogo`,
-  and the gazelle `lint_gen` autogen. Lint OFF ⇒ none of those and none of their deps
+  and the gazelle `lint_gen` autogen. It has no linter for `js`. Lint OFF ⇒ none of those and none of their deps
   (no pmd/spotbugs Maven, no ruff/bandit/ty pip, no nogo registration).
   The gazelle extension itself ships as **composite files**, not a verbatim `directories`
   copy: `gazelle/{lang.go,BUILD,kinds.go,generate.go}` are section-filtered to the selection
@@ -245,7 +247,8 @@ than the usual folded string precisely so the marker lines are comments, not con
   markers, and the whole `tools/<lang>/toolchains` dirs ride via
   `[exclude.when_feature_absent].custom_toolchains`. `cpp_segment.MODULE.bazel` is a
   composite_language_file so its host register block can be filtered (the `rules_cc` dep
-  stays). No `requires` and a no-op for Rust (rules_rust has no local toolchain). The
+  stays). No `requires` and a no-op for Rust (rules_rust has no local toolchain) and for
+  `js` (rules_js always supplies Node.js and pnpm). The
   hermetic defaults (LLVM, rules_python download, `remotejdk_17`, remote Go SDK) always stay.
 - A composite file ships only when its language is selected; a `feature:` section inside
   it adds the feature condition. For **always-shipped** files (`.bazelrc`, root `BUILD`)
@@ -256,8 +259,12 @@ than the usual folded string precisely so the marker lines are comments, not con
   comments, so it can hold neither section markers nor a user-managed region. The root
   `package.json` therefore holds only the starter's tools and is a plain copy that a
   re-bootstrap replaces. A repo's own dependencies live in the `package.json` of each
-  package. `pnpm-workspace.yaml` lists the package directories in its user-managed
-  region, and the scaffolder rewrites its `modules/*` entry for a renamed code dir.
+  package. `pnpm-workspace.yaml` lists the starter's package directories. Its
+  user-managed region starts at the tail of that list and ends after `allowBuilds`, so it
+  holds the repo's own package directories and pnpm settings, and a re-bootstrap can
+  still refresh the starter's entries. The scaffolder rewrites the `modules/*` entry for
+  a renamed code dir. A re-bootstrap prints a note when it replaces a root `package.json`
+  that is not as the tool left it (`_REPLACED_NOTES`).
   `pnpm-lock.yaml` is a `[seed]`. `//tools/js:pnpm_lock` loads nothing from `@npm`, so
   the lock refresh runs when the lock is absent or stale. `REPO.bazel` ignores every
   `node_modules` directory, so a new package needs no `.bazelignore` entry.
@@ -289,17 +296,29 @@ teardown the bootstrap tool runs when `lint` is dropped on re-bootstrap.
 ## Extending
 
 - **New language**: add `[languages.X]`; add its MODULE.bazel segment + tool dir wrapped
-  in `lang:X` markers; add a `[composite_language_files]` entry; add a gazelle generator
-  `tools/lint/gazelle/X.go` and register it under `[features.lint.composite_language_files].X`
-  (so it ships only with lint **and** that language), plus its `lang:X` block in
-  `gazelle/{BUILD,kinds.go,generate.go}`. The 63-subset scaffolder tests cover it automatically.
+  in `lang:X` markers; add a `[composite_language_files]` entry. If it has a linter, add a
+  gazelle generator `tools/lint/gazelle/X.go` and register it under
+  `[features.lint.composite_language_files].X` (so it ships only with lint **and** that
+  language), plus its `lang:X` block in `gazelle/{BUILD,kinds.go,generate.go}`. Also add its
+  formatter to `tools/format/BUILD`, its section and its lock command to
+  `templates/README.md`, its file types to `_TEXT_EXTENSIONS`, and, if it has a lock, a
+  `_LOCK_REFRESH_COMMANDS` entry and a `[seed]` entry. The CLI screens read the languages
+  from the manifest. The tests have tables of the languages that you must extend:
+  `LANGUAGES`, `MODULE_SEGMENT_MARKERS` and `FORMAT_PARAM_MARKERS` (`test_scaffolder.py`,
+  the 63 subsets), `ALL_LANGUAGES` and `EXPECTED_LABELS` (`test_manifest.py`),
+  `EXPECTED_LANGUAGES` (`test_regression.py`) and `_HELLO_CREATORS` (`test_integration.py`).
 - **New feature**: add `[features.X]` (+ `requires`); wrap its content in `feature:X`
   markers across composite files; optionally add a `_FEATURE_FINALIZERS` entry.
 - **Gate a lint-only config file**: add it to `[exclude.when_feature_absent].lint`.
 
 ## Verify
 
-`for t in tests/*.py; do PYTHONPATH=src python3 "$t"; done`. After editing Bazel files,
+`bazel test //tools/bootstrap/...`, or without Bazel, from `tests/`:
+`PYTHONPATH=../src python3 -m unittest test_manifest test_processor test_gomod test_scaffolder test_rebootstrap test_regression`.
+Do not run `test_integration.py` as a whole: it is the manual Bazel-in-Bazel suite and
+takes hours. Run one case, for example
+`PYTHONPATH=../src python3 -m unittest test_integration.TestIntegration.test_js_only`.
+After editing Bazel files,
 also run `bazel run //:buildifier.fix` and a real `bazel run //tools/bootstrap` smoke
 test (scaffold a repo and confirm it builds). The gazelle extension is Go — changes to
 `tools/lint/gazelle/*.go` need a `bazel run //:lint_gen` to compile/verify.

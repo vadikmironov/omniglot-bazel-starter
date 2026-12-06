@@ -174,7 +174,8 @@ label = "Custom/local toolchains (per selected language)"
 # Owns no files of its own: it gates the non-default (host / local / custom-remote)
 # toolchain wiring that each language ships beyond its hermetic default. No
 # `requires` — it applies to whichever of Python / C++ / Java / Go are selected
-# and is a no-op for Rust (rules_rust has no local toolchain). The per-language
+# and is a no-op for Rust (rules_rust has no local toolchain) and for
+# JavaScript/TypeScript (rules_js always supplies Node.js). The per-language
 # `.bazelrc` configs and MODULE-segment registrations are wrapped in
 # `feature:custom_toolchains` markers; the whole `tools/*/toolchains` dirs are
 # dropped via `[exclude.when_feature_absent]` below.
@@ -354,7 +355,9 @@ js = [
 # the lock refresh was left with a lock missing every dependency the repo had
 # added. A re-bootstrap keeps the repo's lock instead, and the lock refresh
 # regenerates it from the merged manifest. A fresh scaffold still starts from
-# the starter's copy. go.sum is not a seed: it has to match go.mod, which Go's
+# the starter's copy. pnpm-lock.yaml is a seed for the same reason, although its
+# manifests have no region: they are the package.json files of the repo's own
+# packages. go.sum is not a seed: it has to match go.mod, which Go's
 # tooling rewrites and so cannot hold a user-managed region. The scaffolder
 # merges the repo's go.mod, go.sum and go_deps use_repo into the starter's
 # instead (bootstrap.gomod).

@@ -59,6 +59,9 @@ MANAGED_SOURCE_FILES = [
     "tools/rust/Cargo.toml",
     "tools/cpp/cpp_3rd_party_dependencies.MODULE.bazel",
     "tools/java/java_segment.MODULE.bazel",
+    "pnpm-workspace.yaml",
+    "REPO.bazel",
+    ".prettierignore",
 ]
 
 
@@ -344,6 +347,135 @@ class TestRebootstrap(_ScaffoldHarness):
             self.assertNotIn(rel, result.orphans)
 
 
+class TestRebootstrapJs(_ScaffoldHarness):
+    """The js files across a re-bootstrap: the user-managed regions survive, and
+    the root package.json stays the starter's."""
+
+    MARKER = "# --- END user-managed ---"
+
+    def _add_to_region(self, path: Path, entry: str) -> None:
+        path.write_text(path.read_text().replace(self.MARKER, f"{entry}\n{self.MARKER}", 1))
+
+    def test_pnpm_workspace_user_settings_survive(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        workspace = target / "pnpm-workspace.yaml"
+
+        # User adds a package directory and allows one install script. The
+        # region starts in the package list and ends after allowBuilds.
+        begin = "  # --- BEGIN user-managed ---\n"
+        edited = workspace.read_text().replace(begin, f"{begin}  - apps/*\n", 1)
+        edited = edited.replace("allowBuilds: {}\n", "allowBuilds:\n  esbuild: true\n", 1)
+        self.assertEqual(edited.count("  - apps/*\n") + edited.count("  esbuild: true\n"), 2)
+        # The starter stops listing one of its own directories and gains another.
+        edited = edited.replace("  - tools/js/tests\n", "  - tools/old_package\n", 1)
+        workspace.write_text(edited)
+
+        self._scaffold_into(target, {"js"})  # re-bootstrap
+        result = workspace.read_text()
+        self.assertIn("  - apps/*\n", result, "user package directory lost on re-bootstrap")
+        self.assertIn("  esbuild: true\n", result, "user allowBuilds entry lost on re-bootstrap")
+        self.assertNotIn("allowBuilds: {}", result, "starter default came back beside the user's value")
+        # The starter's own entries are outside the region, so they are refreshed.
+        self.assertIn("  - tools/js/tests\n", result, "the starter's package directory was not refreshed")
+        self.assertNotIn("tools/old_package", result, "a package directory the starter dropped is still listed")
+        self.assertIn("minimumReleaseAge:", result, "starter baseline lost on re-bootstrap")
+        # The user's directory stays in the list: after the starter's, before allowBuilds.
+        self.assertLess(result.index("  - modules/*\n"), result.index("  - apps/*\n"))
+        self.assertLess(result.index("  - apps/*\n"), result.index("allowBuilds:"))
+
+    def test_pnpm_package_list_follows_a_renamed_code_dir_on_each_run(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"}, module_dir="services")
+        workspace = target / "pnpm-workspace.yaml"
+        before = workspace.read_text()
+        self.assertIn("  - services/*\n", before)
+        self.assertNotIn("modules/", before)
+
+        self._scaffold_into(target, {"js"}, module_dir="services")  # re-bootstrap
+        self.assertEqual(workspace.read_text(), before)
+
+    def test_repo_bazel_user_call_survives_and_stays_first(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        repo_bazel = target / "REPO.bazel"
+        call = 'repo(default_package_metadata = ["//:license"])'
+        self._add_to_region(repo_bazel, call)
+
+        self._scaffold_into(target, {"js"})  # re-bootstrap
+        result = repo_bazel.read_text()
+        self.assertIn(call, result, "user repo() call lost on re-bootstrap")
+        self.assertIn('ignore_directories(["**/node_modules"])', result, "starter baseline lost on re-bootstrap")
+        # Bazel accepts repo() only as the first statement of the file.
+        self.assertLess(result.index(call), result.index("ignore_directories("), "repo() is no longer first")
+
+    def test_prettierignore_user_entry_survives_a_changed_selection(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        ignore = target / ".prettierignore"
+        self._add_to_region(ignore, "modules/app/generated/")
+        self.assertNotIn("maven_install.json", ignore.read_text())
+
+        self._scaffold_into(target, {"js", "java"})  # re-bootstrap, adding Java
+        result = ignore.read_text()
+        self.assertIn("modules/app/generated/", result, "user ignore entry lost on re-bootstrap")
+        self.assertIn("tools/java/maven_install.json", result, "the added language's entry is missing")
+
+    def test_root_package_json_is_replaced_and_a_package_keeps_its_own(self) -> None:
+        """package.json is JSON, so it can hold no user-managed region: the root
+        one is the starter's, and a repo keeps its dependencies in the
+        package.json of each package, which the tool never touches."""
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        root = target / "package.json"
+        starter = root.read_text()
+        root.write_text(starter.replace('"devDependencies": {', '"devDependencies": {\n    "left-pad": "1.3.0",', 1))
+        self.assertIn("left-pad", root.read_text())
+        own = target / "modules" / "app" / "package.json"
+        own.parent.mkdir(parents=True)
+        own.write_text('{ "private": true, "dependencies": { "left-pad": "1.3.0" } }\n')
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            result = self._scaffold_into(target, {"js"})  # re-bootstrap
+        self.assertEqual(root.read_text(), starter, "the root package.json should be the starter's again")
+        self.assertIn("left-pad", own.read_text())
+        self.assertNotIn("modules/app/package.json", result.files)
+        self.assertEqual(result.orphans, {})
+        # The replacement removed an entry of the repo, so the run says so.
+        self.assertIn("note: package.json is the starter's file and was replaced.", out.getvalue())
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self._scaffold_into(target, {"js"})  # as the tool left it: no note
+        self.assertNotIn("package.json is the starter's file", out.getvalue())
+
+    def test_adding_js_to_a_repo_with_its_own_root_package_json_says_so(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"python"})
+        root = target / "package.json"
+        root.write_text('{ "private": true, "devDependencies": { "left-pad": "1.3.0" } }\n')
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self._scaffold_into(target, {"python", "js"})  # re-bootstrap, adding js
+        self.assertNotIn("left-pad", root.read_text())
+        self.assertIn("note: package.json is the starter's file and was replaced.", out.getvalue())
+        self.assertIn("package.json of a package", out.getvalue())
+
+    def test_unedited_js_rebootstrap_is_idempotent(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"}, features={"electron"})
+        managed = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"]
+        managed += ["MODULE.bazel", "BUILD", ".gitignore", "tools/format/BUILD", "tools/js/BUILD"]
+        managed += ["tools/electron/defs.bzl", "README.md"]
+        before = {rel: (target / rel).read_text() for rel in managed}
+
+        result = self._scaffold_into(target, {"js"}, features={"electron"})  # re-bootstrap, no edits
+        self.assertEqual({rel: (target / rel).read_text() for rel in managed}, before)
+        self.assertEqual(result.orphans, {})
+
+
 class TestReviewComparesLikeWithLike(_ScaffoldHarness):
     """``--review`` compares the rendered file after the repo rename, as the
     file on disk already is."""
@@ -468,6 +600,16 @@ class TestDetect(_ScaffoldHarness):
         self.assertIn("go", detected.languages)
         self.assertEqual(detected.features, {"publish"})
 
+    def test_detects_electron_and_its_promoted_js(self) -> None:
+        # electron requires js, so scaffolding it puts js into the repo.
+        target = self._fresh_target()
+        self._scaffold_into(target, {"python", "js"}, features={"electron"})
+        detected = detect_repo(target, self.manifest)
+        if detected is None:
+            self.fail("expected detect_repo to recognize the scaffolded repo")
+        self.assertEqual(detected.languages, {"python", "js"})
+        self.assertEqual(detected.features, {"electron"})
+
     def test_detects_custom_module_dir(self) -> None:
         target = self._fresh_target()
         self._scaffold_into(target, {"python"}, module_dir="services")
@@ -555,6 +697,23 @@ class TestComputePruneSet(_ScaffoldHarness):
         # Nothing Python-owned is touched.
         self.assertFalse(any(p.startswith("tools/python") for p in prune), prune)
 
+    def test_remove_js_prunes_exactly_its_artifacts(self) -> None:
+        prune = compute_prune_set(self.manifest, {"python", "js"}, set(), {"python"}, set())
+        self.assertEqual(
+            prune,
+            {"tools/js", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"},
+        )
+
+    def test_remove_electron_prunes_only_its_directory(self) -> None:
+        prune = compute_prune_set(self.manifest, {"js"}, {"electron"}, {"js"}, set())
+        self.assertEqual(prune, {"tools/electron"})
+
+    def test_js_is_not_pruned_while_electron_requires_it(self) -> None:
+        """Unchecking js with electron still selected removes nothing: the
+        feature keeps the language in, as lint does for go."""
+        prune = compute_prune_set(self.manifest, {"python", "js"}, {"electron"}, {"python"}, {"electron"})
+        self.assertEqual(prune, set())
+
 
 class TestPrunePaths(_ScaffoldHarness):
     """prune_paths — filesystem deletion, tolerant of overlap and missing paths."""
@@ -613,6 +772,42 @@ class TestFeatureOverride(_ScaffoldHarness):
         req = (target / "tools" / "python" / "pyproject.toml").read_text()
         self.assertIn("pre-commit", req)
         self.assertNotIn("ty", req)
+
+    def test_add_electron_promotes_js_then_remove_both(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"python"})
+        self.assertFalse((target / "package.json").exists())
+
+        # Adding electron promotes js (the CLI does this via _promote_for_features).
+        self._scaffold_into(target, {"python", "js"}, features={"electron"})
+        for rel in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", "tools/js/defs.bzl"):
+            self.assertTrue((target / rel).is_file(), f"{rel} should ship once electron brings js in")
+        self.assertTrue((target / "tools" / "electron" / "defs.bzl").is_file())
+        module_bazel = (target / "MODULE.bazel").read_text()
+        self.assertIn("js_segment.MODULE.bazel", module_bazel)
+        self.assertIn("electron_segment.MODULE.bazel", module_bazel)
+        self.assertIn('javascript = ":prettier"', (target / "tools" / "format" / "BUILD").read_text())
+
+        # Simulate the CLI: compute the prune set, delete existing paths, re-scaffold.
+        prune = compute_prune_set(self.manifest, {"python", "js"}, {"electron"}, {"python"}, set())
+        prune_paths(target, [r for r in prune if (target / r).exists()])
+        result = self._scaffold_into(target, {"python"})
+
+        for rel in ("package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"):
+            self.assertFalse((target / rel).exists(), f"{rel} should be pruned")
+        self.assertFalse((target / "tools" / "js").exists())
+        self.assertFalse((target / "tools" / "electron").exists())
+        self.assertEqual(result.orphans, {})
+        # Composite files self-heal: no js or electron wiring is left.
+        module_bazel = (target / "MODULE.bazel").read_text()
+        self.assertNotIn("js_segment", module_bazel)
+        self.assertNotIn("electron", module_bazel)
+        self.assertNotIn("npm", (target / "BUILD").read_text())
+        self.assertNotIn("prettier", (target / "tools" / "format" / "BUILD").read_text())
+        self.assertNotIn("node_modules", (target / ".gitignore").read_text())
+        self.assertNotIn("pnpm", (target / "README.md").read_text())
+        # Python tooling survives.
+        self.assertTrue((target / "tools" / "python" / "pyproject.toml").is_file())
 
 
 class TestBootstrapMarker(_ScaffoldHarness):
