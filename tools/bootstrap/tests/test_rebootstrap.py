@@ -328,7 +328,7 @@ class TestRebootstrap(_ScaffoldHarness):
     def test_seeded_lock_survives_rebootstrap(self) -> None:
         """A repo's resolved lock is kept: the starter's copy locks other deps."""
         target = self._fresh_target()
-        langs = {"python", "rust", "java"}
+        langs = {"python", "rust", "java", "js"}
         self._scaffold_into(target, langs)
         for rel in self.manifest.seed_files:
             self.assertTrue((target / rel).is_file(), f"fresh scaffold did not seed {rel}")

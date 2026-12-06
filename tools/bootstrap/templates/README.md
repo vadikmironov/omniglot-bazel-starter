@@ -73,9 +73,9 @@ bazel test --test_tag_filters=lint //...
 
 After adding or removing a module extension repo in a `*.MODULE.bazel` segment, sync
 the `use_repo()` calls.
-# --- BEGIN lang:python,java,rust,go ---
+# --- BEGIN lang:python,java,rust,go,js ---
 After editing a language's dependency manifest, refresh its lockfile too.
-# --- END lang:python,java,rust,go ---
+# --- END lang:python,java,rust,go,js ---
 
 ```bash
 bazel mod tidy                                                        # Bazel  — use_repo() calls in the MODULE segments
@@ -91,6 +91,9 @@ CARGO_BAZEL_REPIN=1 bazel fetch @crates//...                          # Rust   �
 # --- BEGIN lang:go ---
 bazel run @rules_go//go -- mod tidy                                   # Go     — go.mod / go.sum
 # --- END lang:go ---
+# --- BEGIN lang:js ---
+bazel run //tools/js:pnpm_lock                                        # JS/TS  — package.json files
+# --- END lang:js ---
 ```
 
 # --- BEGIN feature:custom_toolchains lang:cpp,python,java,go ---
@@ -239,6 +242,28 @@ Capture is per-language; the rendering spine and the runner are shared:
 Never quote timings from profile runs — use `--measure`; profiling distorts
 timing.
 # --- END feature:profiling ---
+# --- BEGIN lang:js ---
+
+## JavaScript and TypeScript
+
+Bazel supplies Node.js and pnpm, so the machine needs neither. The repository
+is a pnpm workspace:
+
+- The root `package.json` contains only the tools of the starter. A re-bootstrap
+  replaces it, so do not add your dependencies there.
+- A package that has dependencies has its own `package.json`, for example
+  `{{code_dir}}/my_app/package.json`. `pnpm-workspace.yaml` lists the directories
+  that can contain a package.
+- In the `BUILD` file of the package, `npm_link_all_packages(name = "node_modules")`
+  from `@npm//:defs.bzl` makes each dependency available as `:node_modules/<name>`.
+- pnpm refuses a package release that is less than 7 days old
+  (`minimumReleaseAge` in `pnpm-workspace.yaml`).
+
+`//tools/js:defs.bzl` has the rules: `ts_check` does a type check, and
+`js_bundle` makes a bundle for a browser page or for Node.js. `tools/js/tests`
+shows them in use. Prettier formats TypeScript, JavaScript, JSON, CSS and HTML,
+except the files that `.prettierignore` lists.
+# --- END lang:js ---
 # --- BEGIN lang:python ---
 
 ## Pre-commit Hooks

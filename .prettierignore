@@ -1,0 +1,9 @@
+# --- BEGIN lang:java ---
+# rules_jvm_external writes this file in its own layout.
+tools/java/maven_install.json
+# --- END lang:java ---
+
+# --- BEGIN user-managed ---
+# Your own files that Prettier must not format. A re-bootstrap keeps this
+# region. The syntax is that of .gitignore.
+# --- END user-managed ---

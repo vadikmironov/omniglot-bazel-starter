@@ -20,7 +20,7 @@ bazel run //tools/bootstrap -- --review
 
 1. **Target directory** — where the new repo is created (defaults next to this one).
 2. **Repository name** — substituted for `omniglot-bazel-starter` throughout (module name, labels, repo names).
-3. **Languages** — any subset of Python, Rust, C++, Java, Go.
+3. **Languages** — any subset of Python, Rust, C++, Java, Go, JavaScript/TypeScript.
 4. **Optional features:**
    - `lint` — the full static-analysis pipeline (the `rules_lint` aspects incl. ty, bandit, Go `nogo`) plus the `lint_gen` rule generator.
    - `publish` — the `publish_gen` Gazelle extension that emits `:publish` targets for Maven / PyPI / generic registries.

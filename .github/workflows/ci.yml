@@ -130,6 +130,10 @@ jobs:
       # extension results can differ per OS, so a stale-on-macOS lock is not a
       # signal. --nobuild keeps it to loading + analysis.
       run: bash .github/scripts/bazel.sh build --nobuild --lockfile_mode=error //...
+    - name: Check pnpm-lock.yaml up-to-date
+      # rules_js reads only the lock, so nothing else fails when a package.json
+      # change merged without a lock refresh.
+      run: bash .github/scripts/bazel.sh run //tools/js:pnpm_lock -- --frozen-lockfile
     - name: Run linter check
       run: bash .github/scripts/bazel.sh test --test_tag_filters=lint //...
     - name: Run C++ linter check (hermetic GCC)

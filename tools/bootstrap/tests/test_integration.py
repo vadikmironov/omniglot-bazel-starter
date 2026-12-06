@@ -395,6 +395,48 @@ def _create_go_hello(modules: Path) -> None:
     )
 
 
+def _create_js_hello(modules: Path) -> None:
+    d = modules / "hello_js"
+    _write(
+        d / "BUILD",
+        """\
+        load("@aspect_rules_js//js:defs.bzl", "js_test")
+        load("//tools/js:defs.bzl", "ts_check")
+
+        ts_check(name = "types", srcs = ["hello.ts"])
+        js_test(name = "hello_test", data = ["hello.ts", ":types"], entry_point = "hello_test.mjs")
+    """,
+    )
+    _write(
+        d / "tsconfig.json",
+        """\
+        {
+          "extends": "../../tools/js/tsconfig.base.json",
+          "include": ["*.ts"]
+        }
+    """,
+    )
+    _write(
+        d / "hello.ts",
+        """\
+        export function greet(): string {
+          return "Hello, World!";
+        }
+    """,
+    )
+    # Node.js removes the types of hello.ts when it loads the file.
+    _write(
+        d / "hello_test.mjs",
+        """\
+        import assert from "node:assert/strict";
+
+        import { greet } from "./hello.ts";
+
+        assert.equal(greet(), "Hello, World!");
+    """,
+    )
+
+
 # Dispatch table: language → hello-world creator
 _HELLO_CREATORS: dict[str, Callable[[Path], None]] = {
     "python": _create_python_hello,
@@ -402,6 +444,7 @@ _HELLO_CREATORS: dict[str, Callable[[Path], None]] = {
     "rust": _create_rust_hello,
     "java": _create_java_hello,
     "go": _create_go_hello,
+    "js": _create_js_hello,
 }
 
 
@@ -705,6 +748,10 @@ class TestIntegration(unittest.TestCase):
         """Single language: Go (nogo, go.mod)."""
         self._run_full_check({"go"})
 
+    def test_js_only(self) -> None:
+        """Single language: JavaScript / TypeScript (pnpm lock of the starter)."""
+        self._run_full_check({"js"})
+
     # Multi-language subsets cover cross-language integration via the positive
     # build/test only (lint-negative is single-language, see _run_full_check).
     # Two representatives are kept; the redundant python_java / python_rust_go
@@ -715,7 +762,7 @@ class TestIntegration(unittest.TestCase):
 
     def test_all_languages(self) -> None:
         """Full set — closest to the source repo."""
-        self._run_full_check({"python", "cpp", "rust", "java", "go"})
+        self._run_full_check({"python", "cpp", "rust", "java", "go", "js"})
 
 
 if __name__ == "__main__":

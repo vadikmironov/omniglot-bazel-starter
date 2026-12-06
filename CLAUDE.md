@@ -68,6 +68,7 @@ Auto-fix workflow and full reference: [tools/lint/README.md](tools/lint/README.m
 - **Rust**: clippy (linting), rustfmt (formatting)
 - **C++**: clang-tidy (linting), clang-format (formatting)
 - **Java**: PMD (linting), spotbugs (static analysis), clang-format (formatting)
+- **JavaScript/TypeScript**: Prettier (formatting; also JSON, CSS and HTML)
 
 ### Bazel File Formatting
 ```bash
@@ -156,6 +157,7 @@ Version configuration: `.publish.toml`. Publish infrastructure: `tools/publish/`
 - **Rust**: External crates managed via `Cargo.toml` in `tools/rust/`
 - **C++**: Dependencies via Bazel Central Registry (BCR) managed in `tools/cpp/cpp_3rd_party_dependencies.MODULE.bazel`
 - **Java**: Maven dependencies configured in `tools/java/java_segment.MODULE.bazel` as `maven.install` `artifacts` parameter
+- **JavaScript/TypeScript**: npm packages in the `package.json` of each package (the root one holds only the tools), resolved into `pnpm-lock.yaml` by pnpm (rules_js)
 
 ### Regenerate Dependecies On Change
 ```bash
@@ -173,12 +175,15 @@ CARGO_BAZEL_REPIN=1 bazel fetch @crates//...
 # Run following command after any Go dependency changes in go.mod
 bazel run @rules_go//go -- mod tidy
 
+# Run following command after any change to a package.json
+bazel run //tools/js:pnpm_lock
+
 # Run following command after adding or removing a module extension repo in any
 # *.MODULE.bazel segment — syncs the use_repo() calls
 bazel mod tidy
 ```
 
-The four language commands above are the same ones the bootstrap tool runs after
+The five language commands above are the same ones the bootstrap tool runs after
 scaffolding (`_LOCK_REFRESH_COMMANDS` in `tools/bootstrap/src/bootstrap/scaffolder.py`)
 and the ones listed in README.md — keep all three in step. `bazel mod tidy` is not
 part of that set.

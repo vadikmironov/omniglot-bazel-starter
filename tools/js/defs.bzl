@@ -1,0 +1,104 @@
+"""Build rules for TypeScript and React code: a bundle and a type check."""
+
+load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("@npm//:typescript/package_json.bzl", typescript_bin = "bin")
+
+_TSCONFIG_BASE = Label("//tools/js:tsconfig_base")
+
+def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", external = [], **kwargs):
+    """Bundles TypeScript, TSX, JavaScript and CSS into one directory with esbuild.
+
+    The output is the directory `<name>`. Each entry point becomes one file in
+    it. That file contains the entry point and everything that it imports.
+
+    With `-c opt`, esbuild minifies the output, and a browser bundle uses the
+    production mode of React. In each mode, the output has a source map.
+
+    esbuild takes its compiler settings from `//tools/js:tsconfig.base.json`. It
+    does not read the tsconfig.json of a package.
+
+    Bazel on Windows on ARM64 skips the target, because rules_esbuild has no
+    esbuild program for that host.
+
+    Args:
+        name: Name of the target and of the output directory.
+        entry_points: Files to start from, relative to the package. For the
+            browser, esbuild copies an `.html` entry point to the output.
+        srcs: The entry points and every source file that they can reach.
+        deps: npm packages that the sources import, for example
+            `:node_modules/react`.
+        platform: `browser` for a page: the output is a classic script. `node`
+            for a Node.js or Electron main program: the output is a CommonJS
+            file with the extension `.cjs`.
+        external: Imports to leave out of the bundle. The runtime must supply
+            them.
+        **kwargs: Passed to the underlying esbuild target.
+    """
+    if platform == "browser":
+        output_format = "iife"
+        config = {"loader": {".html": "copy"}}
+    elif platform == "node":
+        output_format = "cjs"
+        config = {"outExtension": {".js": ".cjs"}}
+    else:
+        fail("platform must be 'browser' or 'node', got '%s'" % platform)
+
+    esbuild(
+        name = name,
+        srcs = srcs,
+        target_compatible_with = kwargs.pop("target_compatible_with", []) + select({
+            Label("//tools/js:windows_arm64"): ["@platforms//:incompatible"],
+            "//conditions:default": [],
+        }),
+        config = config,
+        entry_points = entry_points,
+        external = external,
+        format = output_format,
+        minify = select({
+            Label("//tools/js:optimized"): True,
+            "//conditions:default": False,
+        }),
+        output_dir = True,
+        platform = platform,
+        # The bundle can run where the source files are absent. DevTools then
+        # reads the sources from the source map.
+        sources_content = True,
+        # Without this argument, the rule converts the code to ES2015.
+        target = ["esnext"],
+        tsconfig = _TSCONFIG_BASE,
+        deps = deps,
+        **kwargs
+    )
+
+def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], **kwargs):
+    """Checks the types of TypeScript sources with tsc. A type error fails the build.
+
+    esbuild removes the types and does not check them, so this rule is the only
+    check. To stop a bundle when the types are wrong, add this target to the
+    `srcs` of the bundle.
+
+    Args:
+        name: Name of the target. The output is `<name>.tsbuildinfo`.
+        srcs: The TypeScript sources to check.
+        tsconfig: The compiler settings of the package. It must extend
+            `//tools/js:tsconfig.base.json`, and its `include` selects the
+            sources.
+        deps: npm packages that the sources import, with their type packages,
+            for example `:node_modules/@types/react`.
+        **kwargs: Passed to the underlying js_run_binary target.
+    """
+    typescript_bin.tsc(
+        name = name,
+        srcs = srcs + deps + [tsconfig, _TSCONFIG_BASE],
+        args = [
+            "--project",
+            tsconfig,
+            "--noEmit",
+            "--incremental",
+            "--tsBuildInfoFile",
+            name + ".tsbuildinfo",
+        ],
+        chdir = native.package_name(),
+        outs = [name + ".tsbuildinfo"],
+        **kwargs
+    )

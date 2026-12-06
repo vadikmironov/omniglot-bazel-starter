@@ -23,7 +23,7 @@ from bootstrap.manifest import (
 from bootstrap.processor import filter_sections, has_user_region
 
 # Expected language keys — any change here is intentional.
-EXPECTED_LANGUAGES = {"python", "cpp", "rust", "java", "go"}
+EXPECTED_LANGUAGES = {"python", "cpp", "rust", "java", "go", "js"}
 
 # Regex patterns matching section markers (mirror processor._BEGIN_RE / _END_RE)
 _BEGIN_RE = re.compile(r"^\s*#\s*---\s*BEGIN\s+((?:lang|feature):\S+|exclude)\s*---\s*$", re.MULTILINE)
@@ -528,7 +528,7 @@ class TestReadmeTemplate(unittest.TestCase):
         nested/mismatched markers) and never leaves a lang/feature marker behind,
         while the user-managed region always survives."""
         content = self._template_path().read_text()
-        all_langs = {"python", "cpp", "rust", "java", "go"}
+        all_langs = EXPECTED_LANGUAGES
         all_feats = {"lint", "publish"}
         for langs, feats in [(set(), set()), (all_langs, all_feats), ({"cpp"}, set())]:
             rendered = filter_sections(content, langs, feats, filename="README.md")

@@ -62,6 +62,14 @@ label = "Go"
 files = ["go.sum", ".nogo_config.json"]
 directories = ["tools/go"]
 
+[languages.js]
+label = "JavaScript / TypeScript"
+# The root package.json has only the tools of the starter, so a re-bootstrap
+# replaces it. A repo keeps its own dependencies in the package.json of each
+# package (see pnpm-workspace.yaml).
+files = ["package.json", "pnpm-lock.yaml"]
+directories = ["tools/js"]
+
 # ---------------------------------------------------------------------------
 # Features — optional cross-cutting capabilities the user can toggle on top
 # of language selection. Each feature may declare:
@@ -307,6 +315,13 @@ java = [
     "tools/java/package_defs.bzl",
 ]
 go = ["go.mod", "tools/go/go_segment.MODULE.bazel"]
+js = [
+    # Composite for their user-managed regions: a repo's own packages and pnpm
+    # settings, its own repo() call, and the files that Prettier must skip.
+    "pnpm-workspace.yaml",
+    "REPO.bazel",
+    ".prettierignore",
+]
 # clang-format is the formatter for C++ and Java only, so .clang-format ships
 # when either is selected (OR over the comma-tag) and is skipped otherwise.
 # The LLVM toolchain shard (and its empty tools/cpp package marker) is likewise
@@ -340,6 +355,7 @@ files = [
     "tools/python/uv.lock",
     "tools/rust/Cargo.lock",
     "tools/java/maven_install.json",
+    "pnpm-lock.yaml",
 ]
 
 # ---------------------------------------------------------------------------

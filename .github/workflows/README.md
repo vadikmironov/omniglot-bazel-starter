@@ -9,7 +9,7 @@
 |---|---|---|
 | **0** Preflight | `buildifier.check`, `format.check` | PR + push |
 | **1** Build & test | Linux x64 (hermetic Clang and GCC), macOS ARM64 (hermetic Clang), Windows x64 and ARM64 (MSVC) | PR + push |
-| **1** Lint & coverage | clang-tidy (under Clang and GCC), GCC `-fanalyzer`, PMD/SpotBugs/ruff/ty, the gazelle drift gates, the `MODULE.bazel.lock` freshness gate, coverage — Linux | PR + push |
+| **1** Lint & coverage | clang-tidy (under Clang and GCC), GCC `-fanalyzer`, PMD/SpotBugs/ruff/ty, the gazelle drift gates, the `MODULE.bazel.lock` and `pnpm-lock.yaml` freshness gates, coverage — Linux | PR + push |
 | **2** Compilation modes | the same five platforms under `-c dbg` and `-c opt` | push to `main`, `workflow_dispatch`, or a PR labelled `ci-full-matrix` |
 | **3** Weekly | remote toolchains (`gcc_remote`, `clang_remote`, `java_17_remote_corretto_jdk`), the profiling workloads, the bootstrap integration suite | Sundays 03:00 UTC, `workflow_dispatch` |
 
@@ -67,6 +67,7 @@ freshness gate. The self-hosted run executes the repo's own refresh commands as
 | `bazel-module`, `maven_install` artifacts (their own "maven artifacts" group) | `bazel run --repo_env=REPIN=1 @omniglot-bazel-starter_maven_dependencies//:pin`, then the lock refresh |
 | `gomod` | `go mod tidy` with containerbase's Go; Bazel's `@rules_go//go` runner would pull the 2 GB LLVM toolchain, and go_deps is not in the module lock |
 | `pep621` | none: Renovate runs `uv lock` itself |
+| `npm` | `bazel run //tools/js:pnpm_lock`, so the pnpm that Bazel pins writes `pnpm-lock.yaml`; an update waits until the release is 7 days old |
 
 The command allowlist lives in `renovate-global.json5`; the tasks live in
 `/renovate.json`. A command that is not on the allowlist does not run.
