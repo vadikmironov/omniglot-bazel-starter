@@ -147,3 +147,10 @@ include("//tools/go:go_segment.MODULE.bazel")
 #
 include("//tools/js:js_segment.MODULE.bazel")
 # --- END lang:js ---
+
+# --- BEGIN feature:electron ---
+#
+# Electron archives
+#
+include("//tools/electron:electron_segment.MODULE.bazel")
+# --- END feature:electron ---

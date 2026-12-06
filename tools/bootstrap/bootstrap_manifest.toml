@@ -153,6 +153,15 @@ rust = ["tools/lint/gazelle/rust.go"]
 java = ["tools/lint/gazelle/java.go"]
 python = ["tools/lint/gazelle/python.go"]
 
+[features.electron]
+label = "Electron desktop apps (electron_app rule, Electron archives)"
+requires = ["js"]
+directories = ["tools/electron"]
+# The include of the archive segment in MODULE.bazel has a feature:electron
+# marker. The `electron` npm package, which supplies the type declarations,
+# belongs in the package.json of the app, so the root package.json does not
+# change with this feature.
+
 [features.remote_cache]
 label = "Remote build cache (BuildBuddy)"
 # Owns no files of its own: it gates the BuildBuddy remote-cache wiring via

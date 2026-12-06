@@ -759,6 +759,24 @@ class TestScaffolder(unittest.TestCase):
         self.assertNotIn("x-buildbuddy-api-key", (off / "user.bazelrc.template").read_text())
         self.assertNotIn("## Remote Cache (BuildBuddy)", (off / "README.md").read_text())
 
+    def test_electron_feature_gating(self) -> None:
+        """electron ships tools/electron, the archive segment include in
+        MODULE.bazel and the README section; a js scaffold without it has none."""
+        on = self._scaffold({"js"}, features={"electron"})
+        self.assertTrue((on / "tools" / "electron" / "defs.bzl").is_file())
+        self.assertIn("electron_segment.MODULE.bazel", (on / "MODULE.bazel").read_text())
+        self.assertIn("### Electron", (on / "README.md").read_text())
+
+        off = self._scaffold({"js"})
+        self.assertFalse((off / "tools" / "electron").exists())
+        self.assertNotIn("electron", (off / "MODULE.bazel").read_text())
+        self.assertNotIn("### Electron", (off / "README.md").read_text())
+
+    def test_electron_feature_promotes_js(self) -> None:
+        """electron requires js: selecting it alone ships the js language."""
+        languages = effective_languages(self.manifest, set(), {"electron"})
+        self.assertEqual(languages, {"js"})
+
     def test_ruff_publish_ignores_need_lint_and_publish(self) -> None:
         """The .ruff.toml publish per-file-ignores require lint AND publish (AND tag)."""
         both = self._scaffold({"python", "go"}, features={"lint", "publish"})
@@ -900,6 +918,7 @@ class TestScaffolder(unittest.TestCase):
             ({"java"}, {"lint"}),
             (set(), {"publish"}),
             (set(), {"coverage"}),
+            (set(), {"electron"}),
             (set(), set()),
         ]
         for selected, features in selections:

@@ -1,0 +1,10 @@
+# The target contains only the `version` file, which is at the root of each
+# archive. run.sh resolves that file to its real path and runs Electron from
+# the directory of the file. The other files are not Bazel targets: some macOS
+# file names contain spaces, and the macOS program must not run through
+# symlinks.
+filegroup(
+    name = "dist",
+    srcs = ["version"],
+    visibility = ["//visibility:public"],
+)

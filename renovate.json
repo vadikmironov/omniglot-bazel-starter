@@ -64,6 +64,15 @@
       }
     },
     {
+      "description": "The `electron` package supplies the type declarations for the Electron archives in tools/electron/electron_segment.MODULE.bazel. Renovate does not update the archives, so this update stays out of the npm group and needs a hand edit in its pull request.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["electron"],
+      "groupName": null,
+      "prBodyNotes": [
+        "**Hand edit necessary**: change the Electron archives in `tools/electron/electron_segment.MODULE.bazel` to this version in this pull request. The steps are in that file."
+      ]
+    },
+    {
       "description": "Bazel module bumps all land in one MODULE.bazel.lock refresh, so they group — except the maven_install artifacts, which need a repin, and the modules carrying local patches; both are split out below.",
       "matchManagers": ["bazel-module"],
       "groupName": "bazel modules"

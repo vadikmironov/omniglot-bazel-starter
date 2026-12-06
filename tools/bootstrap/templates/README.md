@@ -264,6 +264,24 @@ is a pnpm workspace:
 shows them in use. Prettier formats TypeScript, JavaScript, JSON, CSS and HTML,
 except the files that `.prettierignore` lists.
 # --- END lang:js ---
+# --- BEGIN feature:electron ---
+
+### Electron
+
+`electron_app` from `//tools/electron:defs.bzl` puts bundles into the directory
+of an Electron app and adds the targets that start it:
+
+```bash
+bazel run //path/to:app                    # Linux and macOS
+bazel run //path/to:app_windows            # WSL: the Windows Electron
+```
+
+`tools/electron/tests` has a small app. The Electron program comes from the
+archives in `tools/electron/electron_segment.MODULE.bazel`. That file has the
+steps for a new Electron version. The `electron` npm package supplies only the
+type declarations: add it to the `package.json` of the app, in the same
+version. Bazel on Windows skips the targets of the rule.
+# --- END feature:electron ---
 # --- BEGIN lang:python ---
 
 ## Pre-commit Hooks
