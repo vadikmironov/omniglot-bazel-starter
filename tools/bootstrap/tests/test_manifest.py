@@ -162,10 +162,14 @@ class TestLoadManifest(unittest.TestCase):
         self.assertEqual(clf.get("rust"), ["tools/lint/gazelle/rust.go"])
         self.assertEqual(clf.get("java"), ["tools/lint/gazelle/java.go"])
         self.assertEqual(clf.get("python"), ["tools/lint/gazelle/python.go"])
+        # js also has the ESLint config, composite for its user-managed region.
+        self.assertEqual(clf.get("js"), ["tools/lint/gazelle/js.go", "tools/lint/eslint.config.mjs"])
         # Marker-free raw copies gated on feature AND language: the
-        # aspect_rules_lint patch for clang-tidy, and the rust clippy gate.
+        # aspect_rules_lint patch for clang-tidy, the rust clippy gate, and
+        # the package.json with ESLint and its plugins.
         self.assertIn("tools/lint/patches/BUILD", feat.language_files.get("cpp", []))
         self.assertEqual(feat.language_files.get("rust"), ["tools/lint/clippy_assert_empty.sh"])
+        self.assertEqual(feat.language_files.get("js"), ["tools/lint/package.json"])
 
     def test_remote_cache_feature(self) -> None:
         """remote_cache is a file-less feature that gates BuildBuddy wiring via markers."""
@@ -489,6 +493,20 @@ class TestResolveFiles(unittest.TestCase):
         # lint without rust, and rust without lint → absent.
         self.assertNotIn(script, resolve_files(self.manifest, {"python"}, {"lint"}).copy)
         self.assertNotIn(script, resolve_files(self.manifest, {"rust"}, set()).copy)
+
+    def test_resolve_eslint_files_need_lint_and_js(self) -> None:
+        """The ESLint package.json (plain copy), config and generator (composite)
+        ship only when the lint feature AND js are selected."""
+        package, composite = "tools/lint/package.json", ["tools/lint/eslint.config.mjs", "tools/lint/gazelle/js.go"]
+        resolved = resolve_files(self.manifest, {"js"}, {"lint"})
+        self.assertIn(package, resolved.copy)
+        for f in composite:
+            self.assertIn(f, resolved.composite)
+        for langs, feats in (({"python"}, {"lint"}), ({"js"}, set()), ({"js"}, {"electron"})):
+            other = resolve_files(self.manifest, langs, feats)
+            self.assertNotIn(package, other.copy, f"{package} with {langs} {feats}")
+            for f in composite:
+                self.assertNotIn(f, other.composite, f"{f} with {langs} {feats}")
 
     def test_resolve_clang_format_gated_on_cpp_or_java(self) -> None:
         """.clang-format ships when C++ or Java is selected, and only then."""

@@ -16,13 +16,15 @@ bazel run //tools/bootstrap
 bazel run //tools/bootstrap -- --review
 ```
 
+Review mode asks about the files that the starter ships one by one: the config files at the root, the section-filtered files and the README. The files of a tool directory such as `tools/python` are the starter's as a whole, and it replaces them without a question.
+
 ## What it asks
 
 1. **Target directory** — where the new repo is created (defaults next to this one).
 2. **Repository name** — substituted for `omniglot-bazel-starter` throughout (module name, labels, repo names).
 3. **Languages** — any subset of Python, Rust, C++, Java, Go, JavaScript/TypeScript.
 4. **Optional features:**
-   - `lint` — the full static-analysis pipeline (the `rules_lint` aspects incl. ty, bandit, Go `nogo`) plus the `lint_gen` rule generator.
+   - `lint` — the full static-analysis pipeline (the `rules_lint` aspects incl. ty, bandit, ESLint, Go `nogo`) plus the `lint_gen` rule generator.
    - `publish` — the `publish_gen` Gazelle extension that emits `:publish` targets for Maven / PyPI / generic registries.
    - `electron` — the `electron_app` rule and the Electron archives, for desktop apps in JavaScript/TypeScript.
    - `custom_toolchains` — the non-default host/local toolchains for each selected language (host GCC/Clang, host Python, local Go SDK, and all Corretto JDKs). These are machine-specific, so they're opt-in; the hermetic defaults always ship. No-op for Rust and JavaScript/TypeScript.
@@ -46,7 +48,7 @@ It finishes by printing your next steps (`cd …`, `bazel build //...`, `bazel t
 
 Point the tool at a directory it previously scaffolded and it detects the earlier selection from the `.omniglot_bootstrap.toml` marker it writes there. From a detected repo you can:
 
-- **Refresh** the starter baseline in place — edits you made inside `BEGIN/END user-managed` regions are carried forward, and your resolved lock files (`uv.lock`, `Cargo.lock`, `maven_install.json`, `pnpm-lock.yaml`) are kept rather than replaced by the starter's; the lock refresh regenerates them. The root `package.json` has no user-managed region, because JSON has no comments: it holds only the starter's tools and is replaced, so keep your npm dependencies in the `package.json` of each package. Your Go dependencies are merged into the starter's `go.mod`, `go.sum` and `use_repo(go_deps, …)`: requirements, replacements and tools you added stay, at the higher version where both sides have one, or
+- **Refresh** the starter baseline in place — edits you made inside `BEGIN/END user-managed` regions are carried forward, and your resolved lock files (`uv.lock`, `Cargo.lock`, `maven_install.json`, `pnpm-lock.yaml`) are kept rather than replaced by the starter's; the lock refresh regenerates them. The root `package.json` has no user-managed region, because JSON has no comments: it holds only the starter's tools and is replaced, so keep your npm dependencies in the `package.json` of each package. The same holds for `tools/lint/package.json`, which has ESLint and its plugins. The tool prints a note when it replaces one of the two with different content. Your Go dependencies are merged into the starter's `go.mod`, `go.sum` and `use_repo(go_deps, …)`: requirements, replacements and tools you added stay, at the higher version where both sides have one, or
 - **Change** the selection — checking a language/feature adds it, unchecking removes it. Files owned solely by a removed language/feature are pruned after an explicit confirmation (or, with `--review`, a per-path selector). A removed `lint` or `publish` feature also has its generated rules torn down across your BUILD files first.
 
 The starter itself also changes: a file it shipped last time can be gone or renamed now. Every re-bootstrap lists such orphans, each marked `unmodified` or `modified locally` (it differs from what the tool last wrote, which a formatter or a dependency bot causes as readily as a hand edit). Nothing is deleted unless you pass `--prune`; add `--review` to choose per file. Your code directory is never examined. A repo bootstrapped before this inventory existed has nothing recorded, so its first re-bootstrap lists, as possibly left over, any file in a tool directory that the starter does not ship; one of those may be a file of yours, so `--prune` deletes them only together with `--review`. To keep an orphan and stop the report, delete its line from the `[orphans]` table in `.omniglot_bootstrap.toml`.

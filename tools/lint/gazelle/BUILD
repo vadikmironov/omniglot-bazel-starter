@@ -3,7 +3,7 @@ load("@rules_go//go:def.bzl", "go_library")
 
 # Gazelle language extension that emits lint_test targets. See lang.go
 # for the extension's contract and behaviour. Per-language generators
-# in cpp.go, rust.go, java.go, python.go are wrapped in lang-segment
+# in cpp.go, rust.go, java.go, python.go, js.go are wrapped in lang-segment
 # markers so a scaffolded fork that omits a language compiles this
 # extension with that language's generator absent.
 go_library(
@@ -24,6 +24,9 @@ go_library(
         # --- BEGIN lang:python ---
         "python.go",
         # --- END lang:python ---
+        # --- BEGIN lang:js ---
+        "js.go",
+        # --- END lang:js ---
     ],
     importpath = "omniglot-bazel-starter/tools/lint/gazelle",
     visibility = ["//visibility:public"],

@@ -137,12 +137,17 @@ composite_files = [
 #         (tools/lint/fixtures, which CI lints to check it, stays in this repo.)
 #   rust: clippy_assert_empty.sh, the clippy gate's assertion script, referenced
 #         by tools/lint/BUILD (exports_files) and linters.bzl (clippy_test).
+#   js:   package.json of the lint package, with ESLint and its plugins. JSON
+#         has no comments, so it can hold no user-managed region. The matching
+#         `tools/lint` entry and the `packageExtensions` setting in
+#         pnpm-workspace.yaml have feature:lint markers.
 [features.lint.language_files]
 cpp = [
     "tools/lint/patches/BUILD",
     "tools/lint/patches/aspect_rules_lint_2.9.1_gcc_builtin_headers.patch",
 ]
 rust = ["tools/lint/clippy_assert_empty.sh"]
+js = ["tools/lint/package.json"]
 
 # Single-language gazelle generators: shipped only when the lint feature AND the
 # named language are both selected, so an omitted language's generator file is
@@ -152,6 +157,12 @@ cpp = ["tools/lint/gazelle/cpp.go"]
 rust = ["tools/lint/gazelle/rust.go"]
 java = ["tools/lint/gazelle/java.go"]
 python = ["tools/lint/gazelle/python.go"]
+js = [
+    "tools/lint/gazelle/js.go",
+    # Composite for its user-managed region: the repo's own ESLint
+    # configuration objects.
+    "tools/lint/eslint.config.mjs",
+]
 
 [features.electron]
 label = "Electron desktop apps (electron_app rule, Electron archives)"

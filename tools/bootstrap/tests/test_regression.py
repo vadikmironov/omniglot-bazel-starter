@@ -481,6 +481,10 @@ class TestKeyCompositeFiles(unittest.TestCase):
         self.assertNotIn("kindClangTidyTest", py_only)
         # loadLinters stays separated from the kind group (no gofmt re-align).
         self.assertRegex(py_only, r'loadLinters = "//tools/lint:linters\.bzl"\n\n\s*kindRuffTest')
+        # The same for the last group of the block, which is the one of js.
+        js_only = filter_sections(content, {"js"}, set(), filename="kinds.go")
+        self.assertRegex(js_only, r'loadLinters = "//tools/lint:linters\.bzl"\n\n\s*kindEslintTest = "eslint_test"\n\)')
+        self.assertNotIn("kindRuffTest", js_only)
 
     def test_linters_bzl_has_all_language_linters(self) -> None:
         content = self._read("tools/lint/linters.bzl")
@@ -489,7 +493,10 @@ class TestKeyCompositeFiles(unittest.TestCase):
             "cpp": "clang_tidy",
             "rust": "clippy",
             "java": "pmd",
+            "js": "eslint",
         }
+        # Go has no entry: nogo runs in the build, not as a lint test.
+        self.assertEqual(set(expected), EXPECTED_LANGUAGES - {"go"})
         for lang, linter in expected.items():
             self.assertRegex(
                 content,
@@ -620,13 +627,12 @@ class TestReadmeTemplate(unittest.TestCase):
             self.assertEqual("## JavaScript and TypeScript" in rendered, js, f"js section for {langs} {feats}")
             self.assertEqual("### Electron" in rendered, electron, f"electron section for {langs} {feats}")
 
-    def test_template_says_that_lint_has_no_js_linter(self) -> None:
-        """Remove this test and the note when the lint feature gets a js linter."""
+    def test_template_eslint_text_needs_lint_and_js(self) -> None:
         content = self._template_path().read_text()
         cases = [({"js", "go"}, {"lint"}, True), ({"js"}, set(), False), ({"go"}, {"lint"}, False)]
         for langs, feats, expected in cases:
             rendered = filter_sections(content, langs, feats, filename="README.md")
-            self.assertEqual("has no linter for TypeScript" in rendered, expected, f"lint note for {langs} {feats}")
+            self.assertEqual("eslint.config.mjs" in rendered, expected, f"ESLint text for {langs} {feats}")
 
 
 if __name__ == "__main__":

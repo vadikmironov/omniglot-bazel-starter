@@ -68,7 +68,7 @@ Auto-fix workflow and full reference: [tools/lint/README.md](tools/lint/README.m
 - **Rust**: clippy (linting), rustfmt (formatting)
 - **C++**: clang-tidy (linting), clang-format (formatting)
 - **Java**: PMD (linting), spotbugs (static analysis), clang-format (formatting)
-- **JavaScript/TypeScript**: Prettier (formatting; also JSON, CSS and HTML)
+- **JavaScript/TypeScript**: ESLint (linting, with type information), Prettier (formatting; also JSON, CSS and HTML)
 
 ### Bazel File Formatting
 ```bash

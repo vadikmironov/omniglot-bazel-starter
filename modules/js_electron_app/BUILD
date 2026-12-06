@@ -1,3 +1,5 @@
+load("//tools/lint:linters.bzl", "eslint_test")
+
 # The publish feature has no rule for a JavaScript package.
 # gazelle:publish_ignore
 
@@ -71,4 +73,18 @@ electron_app(
         ":page_bundle": "page",
     },
     main = "main.cjs",
+)
+
+eslint_test(
+    name = "main_types.lint",
+    size = "small",
+    srcs = [":main_types"],
+    tags = ["lint"],
+)
+
+eslint_test(
+    name = "page_types.lint",
+    size = "small",
+    srcs = [":page_types"],
+    tags = ["lint"],
 )
