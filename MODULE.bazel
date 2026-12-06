@@ -154,3 +154,9 @@ include("//tools/js:js_segment.MODULE.bazel")
 #
 include("//tools/electron:electron_segment.MODULE.bazel")
 # --- END feature:electron ---
+
+# --- BEGIN user-managed ---
+# Your own bazel_dep(...), override and include(...) entries. Preserved across
+# re-bootstrap. For a language the starter does not ship, keep its entries in a
+# segment of your own and include() it here.
+# --- END user-managed ---

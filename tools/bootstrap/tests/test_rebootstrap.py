@@ -50,6 +50,7 @@ TEST_REPO_NAME = "rebootstrap_test"
 
 # Source-repo paths of the managed dependency files (relative to repo root).
 MANAGED_SOURCE_FILES = [
+    "MODULE.bazel",
     ".gitignore",
     ".bazelignore",
     "bazel_downloader.cfg",
@@ -241,6 +242,22 @@ class TestRebootstrap(_ScaffoldHarness):
         self._scaffold_into(target, {"python"})  # re-bootstrap
         for rel, entry in entries.items():
             self.assertIn(entry, (target / rel).read_text(), f"user entry in {rel} lost on re-bootstrap")
+
+    def test_module_bazel_user_entry_survives(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"rust"})
+        module = target / "MODULE.bazel"
+
+        # User includes a segment of their own inside the user-managed region.
+        entry = 'include("//tools/kotlin:kotlin_segment.MODULE.bazel")'
+        marker = "# --- END user-managed ---"
+        module.write_text(module.read_text().replace(marker, f"{entry}\n{marker}", 1))
+
+        self._scaffold_into(target, {"rust", "go"})  # re-bootstrap, adding a language
+        result = module.read_text()
+        self.assertIn(entry, result, "user include lost on re-bootstrap")
+        # The added language's segment proves the baseline was refreshed alongside.
+        self.assertIn("go_segment.MODULE.bazel", result, "starter baseline lost on re-bootstrap")
 
     def test_file_predating_its_user_region_is_replaced_with_a_note(self) -> None:
         """A target written before its file gained a region has nothing to

@@ -8,7 +8,8 @@ re-run the bootstrap tool, while the rest of this file is refreshed._
 ## Project Layout
 
 - `{{code_dir}}/` — your code: modules, services, and apps
-- `MODULE.bazel` — module definition, segmented by language for easy pruning
+- `MODULE.bazel` — module definition, segmented by language for easy pruning.
+  Put your own entries in its user-managed region: a re-bootstrap keeps them.
 - `tools/` — toolchains, formatters, and per-language dependency configuration
 
 Add a module under `{{code_dir}}/`, then `bazel build //...` and
