@@ -314,10 +314,15 @@ class TestLoadManifest(unittest.TestCase):
         # merged along with go.mod instead (bootstrap.gomod), so it is no seed.
         self.assertIn("tools/python/uv.lock", self.manifest.seed_files)
         self.assertNotIn("go.sum", self.manifest.seed_files)
-        # The pnpm lock is a seed: the package.json of each package of the repo
-        # feeds it. The root package.json is the starter's and is not a seed.
+        # The pnpm lock is a seed: the packages of the repo feed it. The root
+        # package.json is no seed: a re-bootstrap merges it (bootstrap.npm).
         self.assertIn("pnpm-lock.yaml", self.manifest.seed_files)
         self.assertNotIn("package.json", self.manifest.seed_files)
+
+    def test_npm_starter_packages(self) -> None:
+        """A scaffold gets these packages of the root package.json and no
+        other: the rest of the starter's file is for the example modules."""
+        self.assertEqual(self.manifest.npm_starter_packages, {"package.json": ["prettier", "typescript"]})
 
     def test_original_name(self) -> None:
         self.assertEqual(self.manifest.original_name, "omniglot-bazel-starter")

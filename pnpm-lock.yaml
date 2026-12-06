@@ -9,15 +9,6 @@ packageExtensionsChecksum: sha256-duTMVeOthyCqCfY4ogolSWFzyj3CGrPHjoYU2Te28Ek=
 importers:
 
   .:
-    devDependencies:
-      prettier:
-        specifier: 3.10.1
-        version: 3.10.1
-      typescript:
-        specifier: 7.0.2
-        version: 7.0.2
-
-  modules/js_electron_app:
     dependencies:
       react:
         specifier: 19.3.1
@@ -26,6 +17,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
       '@types/react':
         specifier: 19.3.0
         version: 19.3.0
@@ -35,12 +29,12 @@ importers:
       electron:
         specifier: 45.4.1
         version: 45.4.1
-
-  modules/js_lib:
-    devDependencies:
-      '@types/node':
-        specifier: 22.20.7
-        version: 22.20.7
+      prettier:
+        specifier: 3.10.1
+        version: 3.10.1
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
 
   tools/js/tests:
     devDependencies:

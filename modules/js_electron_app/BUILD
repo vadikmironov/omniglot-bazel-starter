@@ -3,11 +3,8 @@ load("//tools/lint:linters.bzl", "eslint_test")
 # The publish feature has no rule for a JavaScript package.
 # gazelle:publish_ignore
 
-load("@npm//:defs.bzl", "npm_link_all_packages")
 load("//tools/electron:defs.bzl", "electron_app")
 load("//tools/js:defs.bzl", "js_bundle", "ts_check")
-
-npm_link_all_packages(name = "node_modules")
 
 # Without the exclusions, ts_check gets each tsconfig.json two times: from its
 # `srcs` and from its `tsconfig` attribute.
@@ -22,8 +19,8 @@ _PAGE_SRCS = glob(
 )
 
 _REACT = [
-    ":node_modules/react",
-    ":node_modules/react-dom",
+    "//:node_modules/react",
+    "//:node_modules/react-dom",
 ]
 
 # The `electron` package supplies only the type declarations. The Electron
@@ -32,7 +29,7 @@ ts_check(
     name = "main_types",
     srcs = _MAIN_SRCS,
     tsconfig = "main/tsconfig.json",
-    deps = [":node_modules/electron"],
+    deps = ["//:node_modules/electron"],
 )
 
 # The type check is in `srcs`, so that a type error stops the bundle. Electron
@@ -50,8 +47,8 @@ ts_check(
     srcs = _PAGE_SRCS,
     tsconfig = "page/tsconfig.json",
     deps = _REACT + [
-        ":node_modules/@types/react",
-        ":node_modules/@types/react-dom",
+        "//:node_modules/@types/react",
+        "//:node_modules/@types/react-dom",
         "//modules/js_lib",
     ],
 )

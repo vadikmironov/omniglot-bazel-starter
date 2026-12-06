@@ -12,6 +12,7 @@ scaffolds a repository into a temporary directory and verifies:
 """
 
 import itertools
+import json
 import re
 import shutil
 import tempfile
@@ -258,6 +259,20 @@ class TestScaffolder(unittest.TestCase):
         self.assertNotIn("eslint", readme.lower(), "ESLint text leaked without the lint feature")
         if not js:
             return
+
+        # The root package.json has the tools of the starter only, and each root
+        # package that a shipped file names is among them.
+        root_packages = json.loads((target / "package.json").read_text())
+        self.assertEqual(set(root_packages), {"private", "devDependencies"})
+        self.assertEqual(set(root_packages["devDependencies"]), {"prettier", "typescript"})
+        named = set()
+        for path in target.rglob("*"):
+            if path.is_file() and path.suffix in {".bzl", ".bazel", ""} and ".git" not in path.parts:
+                text = path.read_text()
+                named.update(re.findall(r'"//:node_modules/([^"]+)"', text))
+                named.update(re.findall(r'"@npm//:([^":]+)/package_json\.bzl"', text))
+        self.assertTrue(named, "the rules of the starter should name their root packages")
+        self.assertTrue(named <= set(root_packages["devDependencies"]), f"not in package.json: {sorted(named)}")
 
         # Bazel accepts repo() only as the first statement of REPO.bazel, so the
         # region for it must stay above the starter's own statement.
@@ -586,7 +601,6 @@ class TestScaffolder(unittest.TestCase):
         workspace = (target / "pnpm-workspace.yaml").read_text()
         self.assertIn("  - services/*\n", workspace)
         self.assertNotIn("modules/", workspace)
-        self.assertIn("`services/my_app/package.json`", (target / "README.md").read_text())
         default = (self._scaffold({"js"}) / "pnpm-workspace.yaml").read_text()
         self.assertIn("  - modules/*\n", default)
 

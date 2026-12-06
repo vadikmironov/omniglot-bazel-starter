@@ -8,6 +8,7 @@ verifies the edit survived while the starter baseline stayed intact.
 import contextlib
 import hashlib
 import io
+import json
 import shutil
 import subprocess
 import tempfile
@@ -422,47 +423,67 @@ class TestRebootstrapJs(_ScaffoldHarness):
         self.assertIn("modules/app/generated/", result, "user ignore entry lost on re-bootstrap")
         self.assertIn("tools/java/maven_install.json", result, "the added language's entry is missing")
 
-    def test_root_package_json_is_replaced_and_a_package_keeps_its_own(self) -> None:
-        """package.json is JSON, so it can hold no user-managed region: the root
-        one is the starter's, and a repo keeps its dependencies in the
-        package.json of each package, which the tool never touches."""
+    def test_root_package_json_keeps_the_packages_of_the_repo(self) -> None:
+        """package.json is JSON, so it can hold no user-managed region. A
+        re-bootstrap merges it: the packages and keys of the repo stay."""
         target = self._fresh_target()
         self._scaffold_into(target, {"js"})
         root = target / "package.json"
-        starter = root.read_text()
-        root.write_text(starter.replace('"devDependencies": {', '"devDependencies": {\n    "left-pad": "1.3.0",', 1))
-        self.assertIn("left-pad", root.read_text())
-        own = target / "modules" / "app" / "package.json"
-        own.parent.mkdir(parents=True)
-        own.write_text('{ "private": true, "dependencies": { "left-pad": "1.3.0" } }\n')
+        starter = json.loads(root.read_text())
+        self.assertEqual(set(starter["devDependencies"]), {"prettier", "typescript"})
+        self.assertNotIn("dependencies", starter, "a scaffold must not get the packages of the example modules")
 
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            result = self._scaffold_into(target, {"js"})  # re-bootstrap
-        self.assertEqual(root.read_text(), starter, "the root package.json should be the starter's again")
-        self.assertIn("left-pad", own.read_text())
-        self.assertNotIn("modules/app/package.json", result.files)
+        repo = dict(starter, name="app", dependencies={"react": "19.3.1"})
+        repo["devDependencies"] = dict(starter["devDependencies"], **{"@types/react": "19.3.0", "prettier": "99.0.0"})
+        root.write_text(json.dumps(repo, indent=2) + "\n")
+
+        result = self._scaffold_into(target, {"js"})  # re-bootstrap
+        merged = json.loads(root.read_text())
+        self.assertEqual(merged["name"], "app")
+        self.assertEqual(merged["dependencies"], {"react": "19.3.1"})
+        self.assertEqual(merged["devDependencies"]["@types/react"], "19.3.0")
+        # The repo is ahead of the starter for this tool: its version stays.
+        self.assertEqual(merged["devDependencies"]["prettier"], "99.0.0")
+        self.assertEqual(merged["devDependencies"]["typescript"], starter["devDependencies"]["typescript"])
+        self.assertIn("package.json", result.files)
         self.assertEqual(result.orphans, {})
-        # The replacement removed an entry of the repo, so the run says so.
-        self.assertIn("note: package.json was replaced with the starter's file.", out.getvalue())
 
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self._scaffold_into(target, {"js"})  # equal to the starter's: no note
-        self.assertNotIn("package.json was replaced", out.getvalue())
+    def test_a_removed_starter_package_comes_back(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        root = target / "package.json"
+        root.write_text('{ "private": true, "dependencies": { "left-pad": "1.3.0" } }\n')
 
-    def test_adding_js_to_a_repo_with_its_own_root_package_json_says_so(self) -> None:
+        self._scaffold_into(target, {"js"})  # re-bootstrap
+        merged = json.loads(root.read_text())
+        self.assertEqual(set(merged["devDependencies"]), {"prettier", "typescript"})
+        self.assertEqual(merged["dependencies"], {"left-pad": "1.3.0"})
+
+    def test_adding_js_to_a_repo_with_its_own_root_package_json_merges_it(self) -> None:
         target = self._fresh_target()
         self._scaffold_into(target, {"python"})
         root = target / "package.json"
-        root.write_text('{ "private": true, "devDependencies": { "left-pad": "1.3.0" } }\n')
+        root.write_text('{ "name": "site", "devDependencies": { "left-pad": "1.3.0" } }\n')
 
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self._scaffold_into(target, {"python", "js"})  # re-bootstrap, adding js
-        self.assertNotIn("left-pad", root.read_text())
-        self.assertIn("note: package.json was replaced with the starter's file.", out.getvalue())
-        self.assertIn("package.json of a package", out.getvalue())
+        self._scaffold_into(target, {"python", "js"})  # re-bootstrap, adding js
+        merged = json.loads(root.read_text())
+        self.assertEqual(merged["name"], "site")
+        self.assertEqual(set(merged["devDependencies"]), {"left-pad", "prettier", "typescript"})
+
+    def test_lint_package_json_keeps_a_plugin_of_the_repo(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js", "go"}, features={"lint"})
+        package = target / "tools" / "lint" / "package.json"
+        starter = json.loads(package.read_text())
+        repo = json.loads(package.read_text())
+        repo["devDependencies"]["eslint-plugin-import"] = "2.31.0"
+        package.write_text(json.dumps(repo, indent=2) + "\n")
+
+        self._scaffold_into(target, {"js", "go"}, features={"lint"})  # re-bootstrap
+        merged = json.loads(package.read_text())
+        self.assertEqual(merged["devDependencies"]["eslint-plugin-import"], "2.31.0")
+        for name, spec in starter["devDependencies"].items():
+            self.assertEqual(merged["devDependencies"][name], spec)
 
     def test_unedited_js_rebootstrap_is_idempotent(self) -> None:
         target = self._fresh_target()
@@ -594,28 +615,33 @@ class TestReviewCoversFilesListedByName(_ScaffoldHarness):
         self.assertEqual(asked, ["ty.toml"])
         self.assertEqual(config.read_text(), starter)
 
-    def test_a_changed_root_package_json_is_asked_about(self) -> None:
+    def test_a_merge_that_changes_package_json_is_asked_about(self) -> None:
         target = self._fresh_target()
         self._scaffold_into(target, {"js"})
         root = target / "package.json"
-        starter = root.read_text()
-        edited = starter.replace('"devDependencies": {', '"devDependencies": {\n    "left-pad": "1.3.0",', 1)
-        root.write_text(edited)
+        starter = json.loads(root.read_text())
 
+        # A package of the repo needs no change in the file: no question.
+        repo = dict(starter, dependencies={"left-pad": "1.3.0"})
+        root.write_text(json.dumps(repo, indent=2) + "\n")
         asked, confirm = self._answering(False)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self._scaffold_into(target, {"js"}, confirm=confirm)
+        self._scaffold_into(target, {"js"}, confirm=confirm)
+        self.assertEqual(asked, [])
+
+        # A starter tool at a lower version: the merge raises it, so it asks.
+        repo["devDependencies"] = dict(starter["devDependencies"], typescript="1.0.0")
+        lowered = json.dumps(repo, indent=2) + "\n"
+        root.write_text(lowered)
+        asked, confirm = self._answering(False)
+        self._scaffold_into(target, {"js"}, confirm=confirm)
         self.assertEqual(asked, ["package.json"])
-        self.assertEqual(root.read_text(), edited)
-        self.assertNotIn("was replaced", out.getvalue())
+        self.assertEqual(root.read_text(), lowered, "a declined merge must leave the file")
 
         asked, confirm = self._answering(True)
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out):
-            self._scaffold_into(target, {"js"}, confirm=confirm)
-        self.assertEqual(root.read_text(), starter)
-        self.assertIn("note: package.json was replaced with the starter's file.", out.getvalue())
+        self._scaffold_into(target, {"js"}, confirm=confirm)
+        merged = json.loads(root.read_text())
+        self.assertEqual(merged["devDependencies"]["typescript"], starter["devDependencies"]["typescript"])
+        self.assertEqual(merged["dependencies"], {"left-pad": "1.3.0"})
 
     def test_a_file_of_a_tool_directory_is_replaced_without_a_question(self) -> None:
         target = self._fresh_target()

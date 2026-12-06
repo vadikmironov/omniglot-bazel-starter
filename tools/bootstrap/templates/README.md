@@ -249,13 +249,13 @@ timing.
 Bazel supplies Node.js and pnpm, so the machine needs neither. The repository
 is a pnpm workspace:
 
-- The root `package.json` contains only the tools of the starter. A re-bootstrap
-  replaces it, so do not add your dependencies there.
-- A package that has dependencies has its own `package.json`, for example
-  `{{code_dir}}/my_app/package.json`. `pnpm-workspace.yaml` lists the directories
-  that can contain a package.
-- In the `BUILD` file of the package, `npm_link_all_packages(name = "node_modules")`
-  from `@npm//:defs.bzl` makes each dependency available as `:node_modules/<name>`.
+- The root `package.json` has the npm packages: the tools of the starter, and
+  the packages that you add. Each one is available as `//:node_modules/<name>`.
+  npm must find a package in the directory of a source file or above it, so
+  the file is at the root.
+- A re-bootstrap merges the file. Your own packages stay, and the tools of the
+  starter get the version of the starter, unless yours is higher.
+- After a change to it, run `bazel run //tools/js:pnpm_lock`.
 - pnpm refuses a package release that is less than 7 days old
   (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 
@@ -270,8 +270,8 @@ ESLint is the linter. `bazel run //:lint_gen` adds an ESLint test for each
 `ts_check` target. The rules are in `tools/lint/eslint.config.mjs`: put your own
 configuration objects in its user-managed region. Some rules use the types, so
 a problem in the types of a source can also show as an ESLint problem. ESLint
-and its plugins are the packages of `tools/lint/package.json`. A re-bootstrap
-replaces that file.
+and its plugins are the packages of `tools/lint/package.json`. Add a plugin of
+your own there: a re-bootstrap merges that file too.
 # --- END feature:lint lang:js ---
 # --- BEGIN feature:electron ---
 
@@ -288,8 +288,7 @@ bazel run //path/to:app_windows            # WSL: the Windows Electron
 `tools/electron/tests` has a small app. The Electron program comes from the
 archives in `tools/electron/electron_segment.MODULE.bazel`. That file has the
 steps for a new Electron version. The `electron` npm package supplies only the
-type declarations: add it to the `package.json` of the app, in the same
-version. Bazel on Windows skips the targets of the rule.
+type declarations: add it to the root `package.json`, in the same version. Bazel on Windows skips the targets of the rule.
 # --- END feature:electron ---
 # --- BEGIN lang:python ---
 

@@ -64,11 +64,23 @@ directories = ["tools/go"]
 
 [languages.js]
 label = "JavaScript / TypeScript"
-# The root package.json has only the tools of the starter, so a re-bootstrap
-# replaces it. A repo keeps its own dependencies in the package.json of each
-# package (see pnpm-workspace.yaml).
+# The root package.json has the tools of the starter and the packages of the
+# repo. JSON has no comments, so the file can hold no user-managed region: a
+# re-bootstrap merges it (bootstrap.npm), as it does for go.mod.
 files = ["package.json", "pnpm-lock.yaml"]
 directories = ["tools/js"]
+
+# ---------------------------------------------------------------------------
+# npm packages of the starter
+#
+# The packages of a package.json that the rules of the starter need. A scaffold
+# gets only these: the other packages of the starter's file are for the example
+# modules, which never ship. In a repo, each other package is the repo's own,
+# and a re-bootstrap keeps it. For a package.json that is not in this table,
+# all its packages are the starter's.
+# ---------------------------------------------------------------------------
+[npm_starter_packages]
+"package.json" = ["prettier", "typescript"]
 
 # ---------------------------------------------------------------------------
 # Features — optional cross-cutting capabilities the user can toggle on top
@@ -137,10 +149,10 @@ composite_files = [
 #         (tools/lint/fixtures, which CI lints to check it, stays in this repo.)
 #   rust: clippy_assert_empty.sh, the clippy gate's assertion script, referenced
 #         by tools/lint/BUILD (exports_files) and linters.bzl (clippy_test).
-#   js:   package.json of the lint package, with ESLint and its plugins. JSON
-#         has no comments, so it can hold no user-managed region. The matching
-#         `tools/lint` entry and the `packageExtensions` setting in
-#         pnpm-workspace.yaml have feature:lint markers.
+#   js:   package.json of the lint package, with ESLint and its plugins. A
+#         re-bootstrap merges it (bootstrap.npm), so a repo's own plugins
+#         stay. The matching `tools/lint` entry and the `packageExtensions`
+#         setting in pnpm-workspace.yaml have feature:lint markers.
 [features.lint.language_files]
 cpp = [
     "tools/lint/patches/BUILD",
@@ -367,8 +379,8 @@ js = [
 # added. A re-bootstrap keeps the repo's lock instead, and the lock refresh
 # regenerates it from the merged manifest. A fresh scaffold still starts from
 # the starter's copy. pnpm-lock.yaml is a seed for the same reason, although its
-# manifests have no region: they are the package.json files of the repo's own
-# packages. go.sum is not a seed: it has to match go.mod, which Go's
+# manifest has no region: the root package.json is merged (bootstrap.npm) and
+# so has the packages of the repo. go.sum is not a seed: it has to match go.mod, which Go's
 # tooling rewrites and so cannot hold a user-managed region. The scaffolder
 # merges the repo's go.mod, go.sum and go_deps use_repo into the starter's
 # instead (bootstrap.gomod).

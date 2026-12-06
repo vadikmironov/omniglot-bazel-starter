@@ -24,6 +24,7 @@ subset directly when iterating::
 """
 
 import atexit
+import json
 import os
 import shutil
 import signal
@@ -396,41 +397,32 @@ def _create_go_hello(modules: Path) -> None:
 
 
 def _create_js_hello(modules: Path) -> None:
-    """A package with a dependency of its own, as the scaffold README describes:
-    its package.json is in no lock yet, so the test refreshes the pnpm lock."""
+    """A module that needs an npm package, as the scaffold README describes:
+    the package goes into the root package.json, which no lock has yet, so the
+    test refreshes the pnpm lock."""
+    root_package = modules.parent / "package.json"
+    data = json.loads(root_package.read_text())
+    data["devDependencies"]["@types/node"] = "22.20.7"
+    root_package.write_text(json.dumps(data, indent=2) + "\n")
+
     d = modules / "hello_js"
     _write(
         d / "BUILD",
         """\
         load("@aspect_rules_js//js:defs.bzl", "js_test")
-        load("@npm//:defs.bzl", "npm_link_all_packages")
         load("//tools/js:defs.bzl", "ts_check")
-
-        npm_link_all_packages(name = "node_modules")
 
         ts_check(
             name = "types",
             srcs = ["hello.ts", "hello_test.ts"],
-            deps = [":node_modules/@types/node"],
+            deps = ["//:node_modules/@types/node"],
         )
 
         js_test(
             name = "hello_test",
-            data = ["hello.ts", "package.json", ":types"],
+            data = [":types"],
             entry_point = "hello_test.ts",
         )
-    """,
-    )
-    _write(
-        d / "package.json",
-        """\
-        {
-          "private": true,
-          "type": "module",
-          "devDependencies": {
-            "@types/node": "22.20.7"
-          }
-        }
     """,
     )
     # Node.js removes the types when it loads a .ts file, so an import names the
@@ -830,15 +822,17 @@ class TestIntegration(unittest.TestCase):
             _log(f"[{name}] scaffold OK ({time.monotonic() - t0:.1f}s)")
 
             if "js" in selected:
-                # The lock of the starter does not have the package.json of the
-                # hello module, and rules_js fails on a package that is not in it.
+                # The lock of the starter does not have the package that the hello
+                # module added to the root package.json.
                 _log(f"[{name}] pnpm lock …")
                 t0 = time.monotonic()
                 results = refresh_lock_files(target_path=workspace, repo_name=REPO_NAME, selected_languages={"js"})
                 self.assertTrue(results.get("js"), "pnpm lock refresh failed")
                 lock = (workspace / "pnpm-lock.yaml").read_text()
-                self.assertIn("modules/hello_js:", lock, "the lock has no entry for the new package")
-                self.assertNotIn("modules/js_lib:", lock, "the lock still has a package of the starter")
+                self.assertIn("'@types/node':", lock, "the lock has no entry for the new package")
+                # The seed lock of the starter has the packages of its example
+                # modules, which the root package.json of a scaffold lacks.
+                self.assertNotIn("electron@", lock, "the lock still has a package of the example modules")
                 _log(f"[{name}] pnpm lock OK ({time.monotonic() - t0:.1f}s)")
 
             _log(f"[{name}] build …")
