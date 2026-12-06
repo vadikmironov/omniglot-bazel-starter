@@ -4,12 +4,9 @@ load("//tools/lint:linters.bzl", "eslint_test")
 # gazelle:publish_ignore
 
 load("@aspect_rules_js//js:defs.bzl", "js_library", "js_test")
-load("@npm//:defs.bzl", "npm_link_all_packages")
 load("//tools/js:defs.bzl", "ts_check")
 
 package(default_visibility = ["//visibility:public"])
-
-npm_link_all_packages(name = "node_modules")
 
 js_library(
     name = "js_lib",
@@ -22,16 +19,14 @@ ts_check(
         "src/**/*.ts",
         "tests/**/*.ts",
     ]),
-    deps = [":node_modules/@types/node"],
+    deps = ["//:node_modules/@types/node"],
 )
 
 js_test(
     name = "js_lib_test",
     size = "small",
-    # The type check is an input, so a type error stops the test. From
-    # package.json, Node.js learns that the files are ES modules.
+    # The type check is an input, so a type error stops the test.
     data = [
-        "package.json",
         ":js_lib",
         ":js_lib_types",
     ],

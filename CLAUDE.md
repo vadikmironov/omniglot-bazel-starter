@@ -157,7 +157,7 @@ Version configuration: `.publish.toml`. Publish infrastructure: `tools/publish/`
 - **Rust**: External crates managed via `Cargo.toml` in `tools/rust/`
 - **C++**: Dependencies via Bazel Central Registry (BCR) managed in `tools/cpp/cpp_3rd_party_dependencies.MODULE.bazel`
 - **Java**: Maven dependencies configured in `tools/java/java_segment.MODULE.bazel` as `maven.install` `artifacts` parameter
-- **JavaScript/TypeScript**: npm packages in the `package.json` of each package (the root one holds only the tools), resolved into `pnpm-lock.yaml` by pnpm (rules_js)
+- **JavaScript/TypeScript**: npm packages in the root `package.json`, resolved into `pnpm-lock.yaml` by pnpm (rules_js)
 
 ### Regenerate Dependecies On Change
 ```bash

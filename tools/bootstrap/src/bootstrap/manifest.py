@@ -65,6 +65,9 @@ class BootstrapManifest:
     excluded_files: list[str]
     excluded_when_feature_absent: dict[str, list[str]]
     original_name: str
+    # package.json path -> the packages of it that a scaffold gets. The other
+    # packages of the starter's file are for the example modules.
+    npm_starter_packages: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -114,6 +117,7 @@ def load_manifest(manifest_path: Path) -> BootstrapManifest:
         excluded_files=data.get("exclude", {}).get("files", []),
         excluded_when_feature_absent=data.get("exclude", {}).get("when_feature_absent", {}),
         original_name=data["substitutions"]["original_name"],
+        npm_starter_packages=data.get("npm_starter_packages", {}),
     )
 
 

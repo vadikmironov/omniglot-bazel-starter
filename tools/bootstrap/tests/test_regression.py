@@ -10,6 +10,7 @@ They catch:
   - A shipped test outliving the sections of the module it exercises
 """
 
+import json
 import re
 import unittest
 from pathlib import Path
@@ -21,7 +22,7 @@ from bootstrap.manifest import (
     resolve_files,
 )
 from bootstrap.processor import filter_sections, has_user_region
-from bootstrap.scaffolder import _LOCK_REFRESH_COMMANDS, _format_cmd
+from bootstrap.scaffolder import _LOCK_REFRESH_COMMANDS, _MERGERS, _format_cmd
 
 # Expected language keys — any change here is intentional.
 EXPECTED_LANGUAGES = {"python", "cpp", "rust", "java", "go", "js"}
@@ -570,6 +571,36 @@ class TestLockRefreshMatchesReadme(unittest.TestCase):
             }
             self.assertTrue(owners, f"seed {rel} belongs to no language")
             self.assertTrue(owners <= with_lock, f"seed {rel} of {sorted(owners)} has no lock refresh command")
+
+
+class TestNpmStarterPackages(unittest.TestCase):
+    """The table of the starter's own npm packages matches the files."""
+
+    source_root: Path
+    manifest: BootstrapManifest
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.source_root = _find_source_root()
+        cls.manifest = load_manifest(cls.source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
+
+    def test_each_listed_package_is_in_the_starters_file(self) -> None:
+        for rel, names in self.manifest.npm_starter_packages.items():
+            data = json.loads((self.source_root / rel).read_text())
+            have = {name for section in ("dependencies", "devDependencies") for name in data.get(section, {})}
+            self.assertTrue(set(names) <= have, f"{rel} lacks {sorted(set(names) - have)}")
+
+    def test_each_file_with_a_list_is_merged_on_a_rebootstrap(self) -> None:
+        """A scaffold gets such a file without some packages, so a plain copy
+        on a re-bootstrap would remove the packages of the repo."""
+        for rel in self.manifest.npm_starter_packages:
+            self.assertIn(rel, _MERGERS, f"{rel} has a package list but no merger")
+
+    def test_each_package_json_that_ships_alone_is_merged(self) -> None:
+        resolved = resolve_files(self.manifest, EXPECTED_LANGUAGES, set(self.manifest.features))
+        for rel in resolved.copy:
+            if Path(rel).name == "package.json":
+                self.assertIn(rel, _MERGERS, f"{rel} would be replaced on a re-bootstrap")
 
 
 class TestReadmeTemplate(unittest.TestCase):

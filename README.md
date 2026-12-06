@@ -128,7 +128,7 @@ External dependencies are managed via `go.mod` and Gazelle's `go_deps` extension
 - `ts_check` does a type check of TypeScript sources with `tsc`. A type error fails the build. Its target is a library of the sources, and `bazel run //:lint_gen` adds an ESLint test for it.
 - `js_bundle` makes a bundle of TypeScript, TSX, JavaScript and CSS with esbuild, for a browser page or for Node.js.
 
-The repository is a pnpm workspace. The root [`package.json`](package.json) contains only the tools: TypeScript and Prettier. A package that has dependencies of its own has its own `package.json`, and [`pnpm-workspace.yaml`](pnpm-workspace.yaml) lists the directories that can contain a package. In the `BUILD` file of such a package, `npm_link_all_packages(name = "node_modules")` makes each dependency available as `:node_modules/<name>`. One [`pnpm-lock.yaml`](pnpm-lock.yaml) locks all the packages. After a change to a `package.json`, run `bazel run //tools/js:pnpm_lock`. pnpm refuses a package release that is less than 7 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`).
+The npm packages are in the root [`package.json`](package.json): the tools of the starter (TypeScript and Prettier) and the packages of the example modules. Each package is available as `//:node_modules/<name>`. npm must find a package in the directory of a source file or above it, so the file is at the root, as `go.mod` is. In a repository that the bootstrap tool made, the file has only the tools at first. You add your own packages to it, and a re-bootstrap merges the file and keeps them. One [`pnpm-lock.yaml`](pnpm-lock.yaml) locks all the packages. After a change to a `package.json`, run `bazel run //tools/js:pnpm_lock`. pnpm refuses a package release that is less than 7 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 
 [`modules/js_lib`](modules/js_lib/BUILD) is a TypeScript library with a test. Node.js removes the types when it loads the test file, so the test needs no bundle. [`tools/js/tests`](tools/js/tests/BUILD) shows `js_bundle` with React.
 
@@ -227,7 +227,7 @@ git switch -c build/<dep>-<version> main
 #    Rust          — tools/rust/Cargo.toml           Python — tools/python/pyproject.toml
 #    Go            — bazel run @rules_go//go -- get <module>@<version>
 #    Java          — artifacts in tools/java/java_segment.MODULE.bazel
-#    JS/TS         — the package.json of the package
+#    JS/TS         — the root package.json
 #    OCI images    — oci.pull digests in tools/publish/publish_segment.MODULE.bazel
 # 2. Regenerate the matching lock ("Regenerate dependency locks" above)
 

@@ -17,6 +17,9 @@ subset of this repo into the target, rewrites the module name, `git init`s, and
   file set for a selection; `effective_excluded_files()` applies feature-conditional excludes.
 - `src/bootstrap/processor.py` — the section-marker filter (`filter_sections`) and
   user-managed region splicing (`splice_user_region`).
+- `src/bootstrap/npm.py` — the re-bootstrap merge for a `package.json`, which is JSON
+  and so cannot carry a user-managed region, and the filter that gives a scaffold the
+  starter's root `package.json` without the packages of the example modules.
 - `src/bootstrap/gomod.py` — re-bootstrap merges for the three files holding a
   repo's Go dependencies (`go.mod`, `go.sum`, the `use_repo(go_deps, …)` call),
   which Go's and Bazel's tidy commands rewrite, so they cannot carry a
@@ -34,8 +37,8 @@ subset of this repo into the target, rewrites the module name, `git init`s, and
   untracked ones no ignore rule matches), so `__pycache__` and the like stay
   behind while uncommitted work still ships. Outside a git checkout it ships
   everything. A `[seed]` file (a lock resolved from a manifest with a
-  user-managed region or, for `pnpm-lock.yaml`, from the `package.json` of each
-  package of the repo) ships only into a target without one: a kept seed stays
+  user-managed region or, for `pnpm-lock.yaml`, from the merged `package.json`)
+  ships only into a target without one: a kept seed stays
   managed, so it is never an orphan, but is neither overwritten nor renamed.
   `_render_readme` filters `templates/README.md` for the
   selection, swaps the `{{code_dir}}` token, and writes `README.md` through the same
@@ -255,29 +258,31 @@ than the usual folded string precisely so the marker lines are comments, not con
   that need *both*, use a multi-condition tag (`feature:lint lang:python`). For whole,
   marker-less config files (`.nogo_config.json`, `.pmd.xml`,
   `.spotbugs-exclude.xml`) use `[exclude.when_feature_absent].lint`.
-- **`js` cannot gate its dependency manifest.** `package.json` is JSON, which has no
-  comments, so it can hold neither section markers nor a user-managed region. The root
-  `package.json` therefore holds only the starter's tools and is a plain copy that a
-  re-bootstrap replaces. A repo's own dependencies live in the `package.json` of each
-  package. `pnpm-workspace.yaml` lists the starter's package directories. Its
-  user-managed region starts at the tail of that list and ends after `allowBuilds`, so it
-  holds the repo's own package directories and pnpm settings, and a re-bootstrap can
-  still refresh the starter's entries. The scaffolder rewrites the `modules/*` entry for
-  a renamed code dir. A re-bootstrap prints a note when it replaces a `package.json`
-  of the starter that has different content (`_REPLACED_NOTES`).
+- **`js` merges its dependency manifest.** `package.json` is JSON, which has no
+  comments, so it can hold neither section markers nor a user-managed region. npm must
+  find a package in the directory of a source file or above it, so the manifest is the
+  root `package.json`, as `go.mod` is at the root. It has the starter's tools and the
+  repo's own packages, and `bootstrap.npm.merge_package_json` (in `_MERGERS`) merges it on
+  a re-bootstrap: the repo's packages and keys stay, and a starter tool gets the higher
+  plain version. The starter's own root file also has the packages of the example
+  modules. `[npm_starter_packages]` lists the ones that the starter's rules need, and
+  `starter_package_json` gives a scaffold only those. `pnpm-workspace.yaml` lists the
+  starter's package directories. Its user-managed region starts at the tail of that list
+  and ends after `allowBuilds`, so it holds the repo's own package directories and pnpm
+  settings, and a re-bootstrap can still refresh the starter's entries. The scaffolder
+  rewrites the `modules/*` entry for a renamed code dir. `pnpm-lock.yaml` is a `[seed]`.
+  `//tools/js:pnpm_lock` loads nothing from `@npm`, so the lock refresh runs when the lock
+  is absent or stale. `REPO.bazel` ignores every `node_modules` directory.
 - **ESLint is a package of its own.** With `lint` and `js`, `tools/lint/package.json`
-  (a raw copy, `[features.lint.language_files].js`) has ESLint and its plugins, and
-  `tools/lint/eslint.config.mjs` (composite, for its `//` user-managed region) has the
-  rules. They are not in the root `package.json`, because that file cannot be gated by
-  a feature and because typescript-eslint needs TypeScript 6 under the name `typescript`.
-  In `pnpm-workspace.yaml`, the `tools/lint` package entry and the `packageExtensions`
-  setting for the formatter of rules_lint have `feature:lint` markers. `lint_gen` emits an
-  `eslint_test` for each `ts_check` target, whose target is a `js_library` that the ESLint
-  aspect visits. `tools/js/tests` ships without `lint`, so its BUILD has
-  `# gazelle:lint_ignore`.
-  `pnpm-lock.yaml` is a `[seed]`. `//tools/js:pnpm_lock` loads nothing from `@npm`, so
-  the lock refresh runs when the lock is absent or stale. `REPO.bazel` ignores every
-  `node_modules` directory, so a new package needs no `.bazelignore` entry.
+  (`[features.lint.language_files].js`, merged like the root one, so a repo's own plugins
+  stay) has ESLint and its plugins, and `tools/lint/eslint.config.mjs` (composite, for
+  its `//` user-managed region) has the rules. They are not in the root `package.json`,
+  because that file cannot be gated by a feature and because typescript-eslint needs
+  TypeScript 6 under the name `typescript`. In `pnpm-workspace.yaml`, the `tools/lint`
+  package entry and the `packageExtensions` setting for the formatter of rules_lint have
+  `feature:lint` markers. `lint_gen` emits an `eslint_test` for each `ts_check` target,
+  whose target is a `js_library` that the ESLint aspect visits. `tools/js/tests` ships
+  without `lint`, so its BUILD has `# gazelle:lint_ignore`.
 - A **test ships like the code it pins**: if its subject gates helpers behind `lang:`
   markers, the test needs the same markers and its own `composite_files` entry —
   `tools/profile/tests/test_engine.py` mirrors `engine.py`'s per-language bench sections.
@@ -326,8 +331,9 @@ teardown the bootstrap tool runs when `lint` is dropped on re-bootstrap.
 `confirm` (the `--review` hook) gates each write of a composite file and the README
 (`_resolve_managed`) and each plain copy that the manifest lists by name
 (`_confirm_copy`: `[core]`, `[languages.X].files`, `[language_files]` and the feature
-equivalents). A declined file stays managed, with the repo's content. Directory copies
-are not gated: a tool directory is the starter's as a whole.
+equivalents). For a merged plain copy (`go.sum`, a `package.json`) it asks when the merge
+changes the file. A declined file stays managed, with the repo's content. Directory
+copies are not gated: a tool directory is the starter's as a whole.
 
 ## Verify
 

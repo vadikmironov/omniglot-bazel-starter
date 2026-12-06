@@ -84,7 +84,10 @@ this directory, which is a package of the pnpm workspace. They are not in the
 root `package.json` for two reasons. They ship only with the `lint` feature.
 And typescript-eslint needs the compiler API of TypeScript 6 under the name
 `typescript`, while the root `package.json` has TypeScript 7 there for the
-type check.
+type check. To use a plugin of your own, add it to this `package.json`, run
+`bazel run //tools/js:pnpm_lock`, and add it to the `deps` of `eslint_config`
+in [`BUILD`](BUILD). The bootstrap tool merges the `package.json` when it
+re-bootstraps the repo, so the plugin stays.
 
 The formatter of `aspect_rules_lint` 2.9.1 loads `chalk` from the dependencies
 of ESLint, and ESLint 10 has no `chalk`. A `packageExtensions` setting in

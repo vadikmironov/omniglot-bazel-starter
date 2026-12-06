@@ -30,6 +30,7 @@ from bootstrap.manifest import (
     unignored_files,
     write_bootstrap_marker,
 )
+from bootstrap.npm import merge_package_json, starter_package_json
 from bootstrap.processor import filter_sections, has_user_region, splice_user_region
 
 _PUBLISH_TOML = ".publish.toml"
@@ -50,24 +51,18 @@ _CODE_DIR_PLACEHOLDER = "{{code_dir}}"
 # existing files are overwritten (managed files still keep their user region).
 ConfirmOverwrite = Callable[[Path, str, str], bool]
 
-# Files that hold the repo's Go dependencies but cannot hold a user-managed
-# region, because go and bazel mod tidy rewrite them. A re-bootstrap merges the
-# repo's entries into the starter's instead of replacing them (see
-# bootstrap.gomod). Each merger takes (rendered, existing, shippable), where
-# shippable is the starter's file rendered with every language and feature.
+# Files that hold the repo's dependencies but cannot hold a user-managed
+# region: go and bazel mod tidy rewrite the Go files, and a package.json is
+# JSON, which has no comments. A re-bootstrap merges the repo's entries into the
+# starter's instead of replacing them (see bootstrap.gomod and bootstrap.npm).
+# Each merger takes (rendered, existing, shippable), where shippable is the
+# starter's file rendered with every language and feature.
 _MERGERS: dict[str, Callable[[str, str, str], str]] = {
     "go.mod": merge_go_mod,
     "go.sum": merge_go_sum,
     "tools/go/go_segment.MODULE.bazel": merge_go_use_repo,
-}
-
-
-# Plain copies that a repo is likely to have put entries of its own in, with the
-# place where those entries belong. JSON has no comments, so such a file can
-# hold no user-managed region and a re-bootstrap replaces it.
-_REPLACED_NOTES: dict[str, str] = {
-    "package.json": "recover them from version control and put them in the package.json of a package.",
-    "tools/lint/package.json": "recover them from version control and add them again.",
+    "package.json": merge_package_json,
+    "tools/lint/package.json": merge_package_json,
 }
 
 
@@ -156,10 +151,24 @@ def scaffold_repo(
         if _keep_seed(rel):
             continue
         dst = target_path / rel
+        keep = manifest.npm_starter_packages.get(rel)
         if rel in _MERGERS and dst.exists():
             # Written by the tool but not a verbatim copy, so step 5 skips it.
-            content = (source_root / rel).read_text()
-            dst.write_text(_MERGERS[rel](content, dst.read_text(), content))
+            content = starter_package_json((source_root / rel).read_text(), keep)
+            existing = dst.read_text()
+            merged = _MERGERS[rel](content, existing, content)
+            managed.add(rel)
+            if merged == existing:
+                continue
+            if confirm is not None and not confirm(dst, existing, merged):
+                print(f"    kept existing {rel}")
+                continue
+            dst.write_text(merged)
+            continue
+        if keep is not None:
+            # A package.json without the packages of the example modules.
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(starter_package_json((source_root / rel).read_text(), keep))
             managed.add(rel)
             continue
         if not _confirm_copy(source_root / rel, dst, manifest.original_name, repo_name, confirm):
@@ -168,7 +177,6 @@ def scaffold_repo(
             managed.add(rel)
             print(f"    kept existing {rel}")
             continue
-        _note_replaced(rel, source_root / rel, dst)
         _copy_file(source_root / rel, dst)
         copied.add(rel)
 
@@ -373,20 +381,6 @@ def _confirm_copy(src: Path, dst: Path, original_name: str, new_name: str, confi
     except UnicodeDecodeError:
         return True
     return existing == new_content or confirm(dst, existing, new_content)
-
-
-def _note_replaced(rel: str, src: Path, dst: Path) -> None:
-    """Say so when the copy of *src* over *dst* can remove the repo's own content.
-
-    Only for the files in ``_REPLACED_NOTES``, and only when *dst* exists and is
-    not equal to *src*. The tool cannot tell an entry of the repo from an entry
-    that an older starter had, so the note is conditional.
-    """
-    advice = _REPLACED_NOTES.get(rel)
-    if advice is None or not dst.is_file() or dst.is_symlink() or dst.read_bytes() == src.read_bytes():
-        return
-    print(f"    note: {rel} was replaced with the starter's file.")
-    print(f"          If it had entries of your own, {advice}")
 
 
 def _make_ignore(skip_abs: set[Path], keep_abs: set[Path] | None = None):
