@@ -481,6 +481,10 @@ class TestKeyCompositeFiles(unittest.TestCase):
         self.assertNotIn("kindClangTidyTest", py_only)
         # loadLinters stays separated from the kind group (no gofmt re-align).
         self.assertRegex(py_only, r'loadLinters = "//tools/lint:linters\.bzl"\n\n\s*kindRuffTest')
+        # The same for the last group of the block, which is the one of js.
+        js_only = filter_sections(content, {"js"}, set(), filename="kinds.go")
+        self.assertRegex(js_only, r'loadLinters = "//tools/lint:linters\.bzl"\n\n\s*kindEslintTest = "eslint_test"\n\)')
+        self.assertNotIn("kindRuffTest", js_only)
 
     def test_linters_bzl_has_all_language_linters(self) -> None:
         content = self._read("tools/lint/linters.bzl")

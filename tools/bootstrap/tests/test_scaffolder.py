@@ -805,6 +805,60 @@ class TestScaffolder(unittest.TestCase):
         off = self._scaffold({"js"})
         self.assertFalse((off / "tools" / "lint").exists())
 
+    def test_lint_generator_is_whole_for_every_language_selection(self) -> None:
+        """With lint on, the generator that a scaffold gets must be a whole Go
+        package for each selection of languages: what one file uses, another
+        shipped file defines. A marker in the wrong place breaks this only in a
+        scaffold, and only for some selections. lint adds go, so the 32
+        selections of the other five languages are all there are.
+        """
+        generators = {"cpp": "cpp.go", "rust": "rust.go", "java": "java.go", "python": "python.go", "js": "js.go"}
+        others = sorted(generators)
+        for size in range(len(others) + 1):
+            for combo in itertools.combinations(others, size):
+                languages = {"go", *combo}
+                with self.subTest(languages=sorted(languages)):
+                    target = self._scaffold(languages, features={"lint"})
+                    lint = target / "tools" / "lint"
+                    gazelle = lint / "gazelle"
+                    sources = {path.name: path.read_text() for path in gazelle.glob("*.go")}
+
+                    # One generator file for each selected language, and no other.
+                    expected = {"lang.go", "kinds.go", "generate.go"} | {generators[lang] for lang in combo}
+                    self.assertEqual(set(sources), expected)
+                    # The go_library lists the files that shipped, and only them.
+                    build = "\n".join(line.split("#", 1)[0] for line in (gazelle / "BUILD").read_text().splitlines())
+                    self.assertEqual(set(re.findall(r'"(\w+\.go)"', build)), expected)
+
+                    everything = "\n".join(sources.values())
+                    # Each generator that generate.go calls is defined.
+                    called = set(re.findall(r"\b(generate\w+)\(args\)", sources["generate.go"]))
+                    defined = set(re.findall(r"^func (generate\w+)\(", everything, re.MULTILINE))
+                    self.assertTrue(called <= defined, f"generate.go calls {sorted(called - defined)}, not defined")
+                    # Each kind constant that a file uses is defined, and none is dead.
+                    kinds = dict(re.findall(r'^\s*(kind\w+)\s*=\s*"(\w+)"', sources["kinds.go"], re.MULTILINE))
+                    used = set(re.findall(r"\bkind[A-Z]\w+\b", everything))
+                    self.assertEqual(used, set(kinds))
+                    for const in kinds:
+                        self.assertGreaterEqual(sources["kinds.go"].count(const), 3, f"{const} not in kinds and loads")
+                    # linters.bzl defines each test that the generator can emit.
+                    linters = (lint / "linters.bzl").read_text()
+                    for test_kind in kinds.values():
+                        self.assertRegex(
+                            linters, rf"(?m)^(def {test_kind}\(|{test_kind} = )", f"{test_kind} not in linters.bzl"
+                        )
+                    self.assertEqual(
+                        set(re.findall(r"(?m)^(?:def )?(\w+_test)(?:\(| = )", linters)), set(kinds.values())
+                    )
+
+                    # ESLint needs npm packages, which only a js scaffold has.
+                    js = "js" in languages
+                    self.assertEqual("@npm" in (lint / "BUILD").read_text(), js)
+                    self.assertEqual("eslint" in linters, js)
+                    for rel in ("package.json", "eslint.config.mjs"):
+                        self.assertEqual((lint / rel).exists(), js, rel)
+                    self._assert_no_markers(target)
+
     def test_go_import_paths_substituted(self) -> None:
         """Go sources get the module-name substitution like BUILD/go.mod.
 
