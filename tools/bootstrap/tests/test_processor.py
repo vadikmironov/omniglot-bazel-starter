@@ -524,8 +524,8 @@ class TestEdgeCases(unittest.TestCase):
         self.assertIn("Unbalanced", str(ctx.exception))
 
 
-class TestAllFiveLanguages(unittest.TestCase):
-    """Test filtering with all five language sections present."""
+class TestAllLanguages(unittest.TestCase):
+    """Test filtering with a section of each language present."""
 
     CONTENT = textwrap.dedent("""\
         # --- BEGIN lang:core ---
@@ -546,9 +546,12 @@ class TestAllFiveLanguages(unittest.TestCase):
         # --- BEGIN lang:go ---
         go_content
         # --- END lang:go ---
+        # --- BEGIN lang:js ---
+        js_content
+        # --- END lang:js ---
     """)
 
-    ALL_LANGS = {"python", "cpp", "rust", "java", "go"}
+    ALL_LANGS = {"python", "cpp", "rust", "java", "go", "js"}
 
     def test_all_selected(self) -> None:
         result = filter_sections(self.CONTENT, self.ALL_LANGS)

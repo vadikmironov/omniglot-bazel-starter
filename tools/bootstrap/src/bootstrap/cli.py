@@ -20,6 +20,7 @@ from bootstrap.manifest import (
     load_manifest,
     orphan_status,
     resolve_files,
+    selected_language_configs,
     write_bootstrap_marker,
 )
 from bootstrap.scaffolder import (
@@ -92,9 +93,8 @@ def run(argv: list[str] | None = None) -> None:
     resolved = resolve_files(manifest, selected_languages, selected_features)
 
     # ── Review screen ─────────────────────────────────────────────────
-    lang_labels = ", ".join(
-        manifest.languages[lang].label for lang in ["python", "cpp", "rust", "java", "go"] if lang in selected_languages
-    )
+    language_configs = selected_language_configs(manifest, selected_languages)
+    lang_labels = ", ".join(config.label for config in language_configs)
 
     print()
     print("  ═══════════════════════════════════════════════════")
@@ -115,10 +115,7 @@ def run(argv: list[str] | None = None) -> None:
         print(f"    {f}")
     print()
 
-    for lang in ["python", "cpp", "rust", "java", "go"]:
-        if lang not in selected_languages:
-            continue
-        config = manifest.languages[lang]
+    for config in language_configs:
         print(f"  {config.label} files:")
         for f in config.files:
             print(f"    {f}")
@@ -369,9 +366,7 @@ def _reuse_detected(detected: DetectedRepo, manifest: BootstrapManifest) -> tupl
     language/feature selection — added owners then flow through normal
     scaffolding, while dropped owners are pruned later in :func:`run`.
     """
-    lang_labels = ", ".join(
-        manifest.languages[lang].label for lang in ["python", "cpp", "rust", "java", "go"] if lang in detected.languages
-    )
+    lang_labels = ", ".join(config.label for config in selected_language_configs(manifest, detected.languages))
     feat_labels = ", ".join(manifest.features[f].label for f in sorted(detected.features)) or "(none)"
     print()
     print(f"  Detected an existing bootstrapped repo: {detected.name}")

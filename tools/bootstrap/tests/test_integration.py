@@ -396,22 +396,55 @@ def _create_go_hello(modules: Path) -> None:
 
 
 def _create_js_hello(modules: Path) -> None:
+    """A package with a dependency of its own, as the scaffold README describes:
+    its package.json is in no lock yet, so the test refreshes the pnpm lock."""
     d = modules / "hello_js"
     _write(
         d / "BUILD",
         """\
         load("@aspect_rules_js//js:defs.bzl", "js_test")
+        load("@npm//:defs.bzl", "npm_link_all_packages")
         load("//tools/js:defs.bzl", "ts_check")
 
-        ts_check(name = "types", srcs = ["hello.ts"])
-        js_test(name = "hello_test", data = ["hello.ts", ":types"], entry_point = "hello_test.mjs")
+        npm_link_all_packages(name = "node_modules")
+
+        ts_check(
+            name = "types",
+            srcs = ["hello.ts", "hello_test.ts"],
+            deps = [":node_modules/@types/node"],
+        )
+
+        js_test(
+            name = "hello_test",
+            data = ["hello.ts", "package.json", ":types"],
+            entry_point = "hello_test.ts",
+        )
     """,
     )
+    _write(
+        d / "package.json",
+        """\
+        {
+          "private": true,
+          "type": "module",
+          "devDependencies": {
+            "@types/node": "22.20.7"
+          }
+        }
+    """,
+    )
+    # Node.js removes the types when it loads a .ts file, so an import names the
+    # .ts file and the code has no syntax that needs a compiler.
     _write(
         d / "tsconfig.json",
         """\
         {
           "extends": "../../tools/js/tsconfig.base.json",
+          "compilerOptions": {
+            "allowImportingTsExtensions": true,
+            "erasableSyntaxOnly": true,
+            "types": ["node"]
+          },
           "include": ["*.ts"]
         }
     """,
@@ -424,15 +457,17 @@ def _create_js_hello(modules: Path) -> None:
         }
     """,
     )
-    # Node.js removes the types of hello.ts when it loads the file.
     _write(
-        d / "hello_test.mjs",
+        d / "hello_test.ts",
         """\
         import assert from "node:assert/strict";
+        import { test } from "node:test";
 
         import { greet } from "./hello.ts";
 
-        assert.equal(greet(), "Hello, World!");
+        test("greet", () => {
+          assert.equal(greet(), "Hello, World!");
+        });
     """,
     )
 
@@ -445,6 +480,57 @@ _HELLO_CREATORS: dict[str, Callable[[Path], None]] = {
     "java": _create_java_hello,
     "go": _create_go_hello,
     "js": _create_js_hello,
+}
+
+
+def _create_electron_hello(modules: Path) -> None:
+    d = modules / "hello_electron"
+    _write(
+        d / "BUILD",
+        """\
+        load("//tools/electron:defs.bzl", "electron_app")
+        load("//tools/js:defs.bzl", "js_bundle")
+
+        js_bundle(
+            name = "main_bundle",
+            srcs = ["main.ts"],
+            entry_points = ["main.ts"],
+            external = ["electron"],
+            platform = "node",
+        )
+
+        electron_app(
+            name = "hello_electron",
+            dirs = {":main_bundle": "."},
+            main = "main.cjs",
+        )
+    """,
+    )
+    # No type check: the types of `electron` come from an npm package, and this
+    # scaffold keeps the pnpm lock of the starter.
+    _write(
+        d / "main.ts",
+        """\
+        import { app } from "electron";
+
+        void app.whenReady().then(() => {
+          app.quit();
+        });
+    """,
+    )
+
+
+# Dispatch table: feature → hello-world creator. The build only makes the app
+# directory and the programs that start it: Electron needs a desktop to run.
+_FEATURE_HELLO_CREATORS: dict[str, Callable[[Path], None]] = {
+    "electron": _create_electron_hello,
+}
+
+# The tests that ship in a tool directory, by language or feature. They need
+# packages from the pnpm lock, so a scaffold must be able to run them.
+_SHIPPED_TESTS: dict[str, str] = {
+    "js": "//tools/js/...",
+    "electron": "//tools/electron/...",
 }
 
 
@@ -548,6 +634,7 @@ _BAD_CREATORS: dict[str, Callable[[Path], None]] = {
     "rust": _create_rust_bad,
     "java": _create_java_bad,
     # Go has no rules_lint linter (nogo runs at build time) — skip
+    # The lint feature has no linter for JavaScript/TypeScript — skip
 }
 
 
@@ -611,9 +698,10 @@ class TestIntegration(unittest.TestCase):
             # full pin, but scaffolds strip palantir/jsoup (exclude) and
             # pmd/spotbugs (lint off), so without a repin rules_jvm_external's
             # input-artifacts hash never matches and `bazel build` fails. Only
-            # Java is repinned — rules_python/cargo/go don't hard-fail on a
+            # Java is repinned here — rules_python/cargo/go don't hard-fail on a
             # lock/manifest mismatch, so their (cold, uncached, minutes-long)
-            # refreshes are pure dead weight here.
+            # refreshes are pure dead weight here. The pnpm lock is refreshed
+            # later, after the js hello module adds its package.json.
             if "java" in languages:
                 results = refresh_lock_files(target_path=workspace, repo_name=REPO_NAME, selected_languages={"java"})
                 self.assertTrue(results.get("java"), "Java Maven lock repin failed")
@@ -632,9 +720,9 @@ class TestIntegration(unittest.TestCase):
             f"bazel build failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
         )
 
-    def _assert_bazel_test(self, workspace: Path) -> None:
-        """bazel test //modules/... must succeed."""
-        result = _bazel(workspace, "test", "//modules/...")
+    def _assert_bazel_test(self, workspace: Path, *more: str) -> None:
+        """bazel test //modules/... must succeed, with the *more* patterns too."""
+        result = _bazel(workspace, "test", "//modules/...", *more)
         self.assertEqual(
             result.returncode,
             0,
@@ -690,19 +778,35 @@ class TestIntegration(unittest.TestCase):
                 f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
             )
 
-    def _run_full_check(self, selected: set[str]) -> None:
-        """Run all integration checks for a language subset."""
-        name = ",".join(sorted(selected))
+    def _run_full_check(self, selected: set[str], features: set[str] | None = None) -> None:
+        """Run all integration checks for a language subset, with *features* on."""
+        features = features or set()
+        name = ",".join(sorted(selected) + sorted(features))
 
         # 1. Scaffold with clean modules; build and test must pass.
         _log(f"[{name}] scaffold …")
         t0 = time.monotonic()
-        with self._workspace(selected, set()) as workspace:
+        with self._workspace(selected, features) as workspace:
             modules = workspace / "modules"
             for lang in selected:
                 if lang in _HELLO_CREATORS:
                     _HELLO_CREATORS[lang](modules)
+            for feature in features:
+                if feature in _FEATURE_HELLO_CREATORS:
+                    _FEATURE_HELLO_CREATORS[feature](modules)
             _log(f"[{name}] scaffold OK ({time.monotonic() - t0:.1f}s)")
+
+            if "js" in selected:
+                # The lock of the starter does not have the package.json of the
+                # hello module, and rules_js fails on a package that is not in it.
+                _log(f"[{name}] pnpm lock …")
+                t0 = time.monotonic()
+                results = refresh_lock_files(target_path=workspace, repo_name=REPO_NAME, selected_languages={"js"})
+                self.assertTrue(results.get("js"), "pnpm lock refresh failed")
+                lock = (workspace / "pnpm-lock.yaml").read_text()
+                self.assertIn("modules/hello_js:", lock, "the lock has no entry for the new package")
+                self.assertNotIn("modules/js_lib:", lock, "the lock still has a package of the starter")
+                _log(f"[{name}] pnpm lock OK ({time.monotonic() - t0:.1f}s)")
 
             _log(f"[{name}] build …")
             t0 = time.monotonic()
@@ -711,7 +815,8 @@ class TestIntegration(unittest.TestCase):
 
             _log(f"[{name}] test …")
             t0 = time.monotonic()
-            self._assert_bazel_test(workspace)
+            shipped = [_SHIPPED_TESTS[key] for key in sorted(selected | features) if key in _SHIPPED_TESTS]
+            self._assert_bazel_test(workspace, *shipped)
             _log(f"[{name}] test OK ({time.monotonic() - t0:.1f}s)")
 
         # 2. A lint-enabled scaffold must catch bad code — but only run this for
@@ -751,6 +856,10 @@ class TestIntegration(unittest.TestCase):
     def test_js_only(self) -> None:
         """Single language: JavaScript / TypeScript (pnpm lock of the starter)."""
         self._run_full_check({"js"})
+
+    def test_js_electron(self) -> None:
+        """The electron feature on top of js: the app directory builds."""
+        self._run_full_check({"js"}, {"electron"})
 
     # Multi-language subsets cover cross-language integration via the positive
     # build/test only (lint-negative is single-language, see _run_full_check).

@@ -168,6 +168,16 @@ def effective_languages(
     return effective
 
 
+def selected_language_configs(manifest: BootstrapManifest, languages: Iterable[str]) -> list[LanguageConfig]:
+    """The configs of *languages*, in the order the manifest declares them.
+
+    The CLI gets its language lists from here, so a language that is new in the
+    manifest shows on each screen with no change to the CLI.
+    """
+    wanted = set(languages)
+    return [config for key, config in manifest.languages.items() if key in wanted]
+
+
 def resolve_files(
     manifest: BootstrapManifest,
     selected_languages: set[str],

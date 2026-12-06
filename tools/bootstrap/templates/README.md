@@ -264,6 +264,11 @@ is a pnpm workspace:
 shows them in use. Prettier formats TypeScript, JavaScript, JSON, CSS and HTML,
 except the files that `.prettierignore` lists.
 # --- END lang:js ---
+# --- BEGIN feature:lint lang:js ---
+
+The lint feature has no linter for TypeScript and JavaScript: `lint_gen` makes
+no lint tests for these sources.
+# --- END feature:lint lang:js ---
 # --- BEGIN feature:electron ---
 
 ### Electron

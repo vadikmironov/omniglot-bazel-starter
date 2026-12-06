@@ -24,6 +24,7 @@ from bootstrap.manifest import (
     all_composite_files,
     compute_orphans,
     effective_excluded_files,
+    file_fingerprint,
     infer_orphans,
     read_bootstrap_inventory,
     read_bootstrap_orphans,
@@ -59,6 +60,14 @@ _MERGERS: dict[str, Callable[[str, str, str], str]] = {
     "go.mod": merge_go_mod,
     "go.sum": merge_go_sum,
     "tools/go/go_segment.MODULE.bazel": merge_go_use_repo,
+}
+
+
+# Plain copies that a repo is likely to have put entries of its own in, with the
+# place where those entries belong. JSON has no comments, so such a file can
+# hold no user-managed region and a re-bootstrap replaces it.
+_REPLACED_NOTES: dict[str, str] = {
+    "package.json": "Recover your own entries from version control and put them in the package.json of a package.",
 }
 
 
@@ -153,6 +162,7 @@ def scaffold_repo(
             dst.write_text(_MERGERS[rel](content, dst.read_text(), content))
             managed.add(rel)
             continue
+        _note_replaced(rel, source_root / rel, dst, old_files)
         _copy_file(source_root / rel, dst)
         copied.add(rel)
 
@@ -342,6 +352,21 @@ def _copy_file(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+def _note_replaced(rel: str, src: Path, dst: Path, old_files: dict[str, str] | None) -> None:
+    """Say so when the copy of *src* over *dst* removes the repo's own content.
+
+    Only for the files in ``_REPLACED_NOTES``. Silent when *dst* is absent, is
+    as the last run recorded it, or is already equal to *src*.
+    """
+    advice = _REPLACED_NOTES.get(rel)
+    if advice is None or not dst.is_file() or dst.is_symlink():
+        return
+    if file_fingerprint(dst) == (old_files or {}).get(rel) or dst.read_bytes() == src.read_bytes():
+        return
+    print(f"    note: {rel} is the starter's file and was replaced.")
+    print(f"          {advice}")
+
+
 def _make_ignore(skip_abs: set[Path], keep_abs: set[Path] | None = None):
     """Return an ignore callable for shutil.copytree.
 
@@ -440,14 +465,19 @@ _TEXT_EXTENSIONS = {
     ".bazelrc",
     ".bzl",
     ".cfg",
+    ".cjs",
     ".clang-format",
     ".clang-tidy",
+    ".css",
     ".gitignore",
     # Go cross-package imports embed the module path — substitute or strict-deps breaks.
     ".go",
+    ".html",
     ".ini",
+    ".js",
     ".json",
     ".md",
+    ".mjs",
     ".mod",
     ".py",
     ".rs",
@@ -455,6 +485,8 @@ _TEXT_EXTENSIONS = {
     ".sum",
     ".template",
     ".toml",
+    ".ts",
+    ".tsx",
     ".xml",
     ".yaml",
     ".yml",
@@ -472,6 +504,7 @@ _TEXT_NAMES = {
     ".clang-format",
     ".clang-tidy",
     ".gitignore",
+    ".prettierignore",
 }
 
 

@@ -4,14 +4,15 @@
 # minutes.
 minimumReleaseAge: 10080
 
-# --- BEGIN user-managed ---
-# Your own pnpm settings. A re-bootstrap keeps this region.
-
 # Each directory in this list that has a package.json is a package with its own
 # dependencies.
 packages:
   - tools/js/tests
   - modules/*
+  # --- BEGIN user-managed ---
+  # Your own package directories go here, one `- <directory>` line for each. The
+  # region continues to the END line, so a re-bootstrap also keeps your own pnpm
+  # settings below.
 
 # rules_js fails if this setting is absent. If a dependency has an install
 # script, add the package here with the value `false`, and the script does not
