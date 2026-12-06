@@ -26,6 +26,10 @@ const (
 	kindRuffTest = "ruff_test"
 	kindTyTest   = "ty_test"
 	// --- END lang:python ---
+
+	// --- BEGIN lang:js ---
+	kindEslintTest = "eslint_test"
+	// --- END lang:js ---
 )
 
 // lintKinds declares the attributes gazelle is allowed to overwrite on
@@ -71,6 +75,13 @@ var lintKinds = map[string]rule.KindInfo{
 		MergeableAttrs: map[string]bool{"srcs": true, "tags": true},
 	},
 	// --- END lang:python ---
+	// --- BEGIN lang:js ---
+	kindEslintTest: {
+		MatchAttrs:     []string{"srcs"},
+		NonEmptyAttrs:  map[string]bool{"srcs": true},
+		MergeableAttrs: map[string]bool{"srcs": true, "tags": true},
+	},
+	// --- END lang:js ---
 }
 
 // lintLoads tells gazelle which load() to emit for each kind it
@@ -97,6 +108,9 @@ var lintLoads = []rule.LoadInfo{
 			kindRuffTest,
 			kindTyTest,
 			// --- END lang:python ---
+			// --- BEGIN lang:js ---
+			kindEslintTest,
+			// --- END lang:js ---
 		},
 	},
 }

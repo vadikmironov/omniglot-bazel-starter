@@ -255,6 +255,7 @@ class TestScaffolder(unittest.TestCase):
         self.assertFalse((target / "tools" / "electron").exists(), "tools/electron leaked without the feature")
         self.assertNotIn("electron", (target / "MODULE.bazel").read_text().lower())
         self.assertNotIn("### Electron", readme)
+        self.assertNotIn("eslint", readme.lower(), "ESLint text leaked without the lint feature")
         if not js:
             return
 
@@ -267,6 +268,9 @@ class TestScaffolder(unittest.TestCase):
         workspace = (target / "pnpm-workspace.yaml").read_text()
         self.assertTrue(has_user_region(workspace), "pnpm-workspace.yaml missing user-managed region")
         self.assertIn("minimumReleaseAge:", workspace)
+        # The lint package and the setting for its formatter need the lint feature.
+        self.assertNotIn("tools/lint", workspace)
+        self.assertNotIn("packageExtensions", workspace)
         # The starter's package directories are above the region, so a
         # re-bootstrap can refresh them; allowBuilds is inside, for the repo.
         self.assertLess(workspace.index("  - tools/js/tests\n"), workspace.index("BEGIN user-managed"))
@@ -747,7 +751,7 @@ class TestScaffolder(unittest.TestCase):
 
         # Single-language generators: only the selected language's file ships.
         self.assertTrue((gazelle / "rust.go").exists(), "rust.go missing for rust+lint")
-        for absent in ("cpp.go", "java.go", "python.go"):
+        for absent in ("cpp.go", "java.go", "python.go", "js.go"):
             self.assertFalse((gazelle / absent).exists(), f"{absent} leaked for a non-{absent[:-3]} repo")
         # Marker-free contract + multi-language files always ship with lint.
         for present in ("lang.go", "kinds.go", "generate.go", "BUILD"):
@@ -761,8 +765,45 @@ class TestScaffolder(unittest.TestCase):
         # every generator by name — doesn't give a false positive.
         build = (gazelle / "BUILD").read_text()
         self.assertIn('"rust.go"', build)
-        for absent in ("cpp.go", "java.go", "python.go"):
+        for absent in ("cpp.go", "java.go", "python.go", "js.go"):
             self.assertNotIn(f'"{absent}"', build, f"{absent} still listed in gazelle BUILD srcs")
+        # No ESLint without js.
+        self.assertFalse((target / "tools" / "lint" / "package.json").exists())
+        self.assertFalse((target / "tools" / "lint" / "eslint.config.mjs").exists())
+        self.assertNotIn("eslint", (target / "tools" / "lint" / "linters.bzl").read_text())
+        self.assertNotIn("eslint", (target / "tools" / "lint" / "BUILD").read_text())
+
+    def test_lint_feature_with_js(self) -> None:
+        """Lint + js: the ESLint package, config, binary, aspect and generator
+        ship, and the pnpm workspace has the lint package."""
+        target = self._scaffold({"js", "go"}, features={"lint"})
+        lint = target / "tools" / "lint"
+        package = (lint / "package.json").read_text()
+        for name in ('"eslint"', '"typescript-eslint"', '"@eslint/js"', '"typescript": "npm:@typescript/typescript6@'):
+            self.assertIn(name, package)
+        config = (lint / "eslint.config.mjs").read_text()
+        self.assertTrue(has_user_region(config), "eslint.config.mjs missing user-managed region")
+        self.assertIn("eslint_test = lint_test(aspect = eslint)", (lint / "linters.bzl").read_text())
+        build = (lint / "BUILD").read_text()
+        self.assertIn("eslint_bin.eslint_binary(", build)
+        self.assertIn('name = "eslint_config"', build)
+        self.assertTrue((lint / "gazelle" / "js.go").is_file())
+        self.assertIn('"js.go"', (lint / "gazelle" / "BUILD").read_text())
+        self.assertIn('kindEslintTest = "eslint_test"', (lint / "gazelle" / "kinds.go").read_text())
+        workspace = (target / "pnpm-workspace.yaml").read_text()
+        self.assertIn("  - tools/lint\n", workspace)
+        self.assertIn("packageExtensions:", workspace)
+        # Starter-owned entries: above the user-managed region.
+        self.assertLess(workspace.index("  - tools/lint\n"), workspace.index("BEGIN user-managed"))
+        self.assertIn("eslint.config.mjs", (target / "README.md").read_text())
+        # The fixtures that CI lints in the starter do not ship.
+        self.assertFalse((lint / "fixtures").exists())
+        self._assert_no_markers(target)
+        self._assert_module_labels_resolve(target)
+
+        # js without lint has none of it; the 63 subsets check the workspace file.
+        off = self._scaffold({"js"})
+        self.assertFalse((off / "tools" / "lint").exists())
 
     def test_go_import_paths_substituted(self) -> None:
         """Go sources get the module-name substitution like BUILD/go.mod.

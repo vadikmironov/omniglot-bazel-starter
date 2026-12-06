@@ -50,6 +50,9 @@ func (p *lintLang) GenerateRules(args language.GenerateArgs) language.GenerateRe
 		rules = append(rules, generateRuffTests(args)...)
 		rules = append(rules, generateTyTests(args)...)
 		// --- END lang:python ---
+		// --- BEGIN lang:js ---
+		rules = append(rules, generateEslintTests(args)...)
+		// --- END lang:js ---
 	}
 
 	imports := make([]interface{}, len(rules))

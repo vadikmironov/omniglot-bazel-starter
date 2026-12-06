@@ -24,7 +24,6 @@ from bootstrap.manifest import (
     all_composite_files,
     compute_orphans,
     effective_excluded_files,
-    file_fingerprint,
     infer_orphans,
     read_bootstrap_inventory,
     read_bootstrap_orphans,
@@ -67,7 +66,8 @@ _MERGERS: dict[str, Callable[[str, str, str], str]] = {
 # place where those entries belong. JSON has no comments, so such a file can
 # hold no user-managed region and a re-bootstrap replaces it.
 _REPLACED_NOTES: dict[str, str] = {
-    "package.json": "Recover your own entries from version control and put them in the package.json of a package.",
+    "package.json": "recover them from version control and put them in the package.json of a package.",
+    "tools/lint/package.json": "recover them from version control and add them again.",
 }
 
 
@@ -162,7 +162,13 @@ def scaffold_repo(
             dst.write_text(_MERGERS[rel](content, dst.read_text(), content))
             managed.add(rel)
             continue
-        _note_replaced(rel, source_root / rel, dst, old_files)
+        if not _confirm_copy(source_root / rel, dst, manifest.original_name, repo_name, confirm):
+            # Still the tool's file, but with the repo's content: step 5 must
+            # not rename it.
+            managed.add(rel)
+            print(f"    kept existing {rel}")
+            continue
+        _note_replaced(rel, source_root / rel, dst)
         _copy_file(source_root / rel, dst)
         copied.add(rel)
 
@@ -352,19 +358,35 @@ def _copy_file(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
-def _note_replaced(rel: str, src: Path, dst: Path, old_files: dict[str, str] | None) -> None:
-    """Say so when the copy of *src* over *dst* removes the repo's own content.
+def _confirm_copy(src: Path, dst: Path, original_name: str, new_name: str, confirm: ConfirmOverwrite | None) -> bool:
+    """Whether to copy *src* over *dst*. Under ``--review``, ask when they differ.
 
-    Only for the files in ``_REPLACED_NOTES``. Silent when *dst* is absent, is
-    as the last run recorded it, or is already equal to *src*.
+    For the files that the manifest lists by name: these are the config files
+    that a repo is likely to change. A tool directory is the starter's as a
+    whole, and its files are replaced without a question.
+    """
+    if confirm is None or src.is_symlink() or dst.is_symlink() or not dst.is_file():
+        return True
+    try:
+        existing = dst.read_text()
+        new_content = _renamed(src.read_text(), dst, original_name, new_name)
+    except UnicodeDecodeError:
+        return True
+    return existing == new_content or confirm(dst, existing, new_content)
+
+
+def _note_replaced(rel: str, src: Path, dst: Path) -> None:
+    """Say so when the copy of *src* over *dst* can remove the repo's own content.
+
+    Only for the files in ``_REPLACED_NOTES``, and only when *dst* exists and is
+    not equal to *src*. The tool cannot tell an entry of the repo from an entry
+    that an older starter had, so the note is conditional.
     """
     advice = _REPLACED_NOTES.get(rel)
-    if advice is None or not dst.is_file() or dst.is_symlink():
+    if advice is None or not dst.is_file() or dst.is_symlink() or dst.read_bytes() == src.read_bytes():
         return
-    if file_fingerprint(dst) == (old_files or {}).get(rel) or dst.read_bytes() == src.read_bytes():
-        return
-    print(f"    note: {rel} is the starter's file and was replaced.")
-    print(f"          {advice}")
+    print(f"    note: {rel} was replaced with the starter's file.")
+    print(f"          If it had entries of your own, {advice}")
 
 
 def _make_ignore(skip_abs: set[Path], keep_abs: set[Path] | None = None):

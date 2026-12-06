@@ -3,11 +3,24 @@
 # pnpm refuses a package release that is less than 7 days old. The value is in
 # minutes.
 minimumReleaseAge: 10080
+# --- BEGIN feature:lint ---
+
+# The ESLint formatter of rules_lint 2.9.1 loads `chalk` from the dependencies
+# of ESLint. ESLint 9 had chalk 4, and ESLint 10 has no chalk. Remove this
+# setting when a later rules_lint release is in use.
+packageExtensions:
+  eslint@10:
+    dependencies:
+      chalk: 4.1.2
+# --- END feature:lint ---
 
 # Each directory in this list that has a package.json is a package with its own
 # dependencies.
 packages:
   - tools/js/tests
+  # --- BEGIN feature:lint ---
+  - tools/lint
+  # --- END feature:lint ---
   - modules/*
   # --- BEGIN user-managed ---
   # Your own package directories go here, one `- <directory>` line for each. The

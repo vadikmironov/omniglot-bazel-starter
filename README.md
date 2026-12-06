@@ -8,7 +8,7 @@ An opinionated template for teams standing up a new Bazel monorepo and immediate
 
 - **Hermetic toolchains** for every language, with swappable variants (GCC/Clang, Corretto 17/21/25, Python 3.13, …)
 - **Cross-language interop** — working examples of C++ extensions embedded in Python, and Python runtimes bootstrapped from C++
-- **Unified lint / format** pipeline via [`aspect_rules_lint`](https://github.com/aspect-build/rules_lint) — ruff, ty, clippy, clang-tidy, clang-format, PMD, spotbugs, rustfmt, gofumpt, Prettier, buildifier
+- **Unified lint / format** pipeline via [`aspect_rules_lint`](https://github.com/aspect-build/rules_lint) — ruff, ty, clippy, clang-tidy, clang-format, PMD, spotbugs, ESLint, rustfmt, gofumpt, Prettier, buildifier
 - **Cross-language profiling** — CPU + memory flamegraphs from tagged bench targets through a hermetic capture → pprof → [inferno](https://github.com/jonhoo/inferno) pipeline, with a Gazelle extension generating the workload targets and an opt-in host-`perf` sampler
 - **Publishing infrastructure** — a Gazelle extension auto-generates `:publish` targets for Maven / PyPI / generic registries (Artifactory, Nexus, Gitea)
 - **Cross-platform CI** — Linux, macOS arm64, Windows — with [BuildBuddy](https://www.buildbuddy.io/) remote caching
@@ -125,14 +125,16 @@ External dependencies are managed via `go.mod` and Gazelle's `go_deps` extension
 
 [rules_js](https://github.com/aspect-build/rules_js) supplies Node.js and [pnpm](https://pnpm.io/), so the machine needs neither. [rules_esbuild](https://github.com/aspect-build/rules_esbuild) supplies the bundler. The rules in [`tools/js/defs.bzl`](tools/js/defs.bzl) use them:
 
-- `ts_check` does a type check of TypeScript sources with `tsc`. A type error fails the build.
+- `ts_check` does a type check of TypeScript sources with `tsc`. A type error fails the build. Its target is a library of the sources, and `bazel run //:lint_gen` adds an ESLint test for it.
 - `js_bundle` makes a bundle of TypeScript, TSX, JavaScript and CSS with esbuild, for a browser page or for Node.js.
 
 The repository is a pnpm workspace. The root [`package.json`](package.json) contains only the tools: TypeScript and Prettier. A package that has dependencies of its own has its own `package.json`, and [`pnpm-workspace.yaml`](pnpm-workspace.yaml) lists the directories that can contain a package. In the `BUILD` file of such a package, `npm_link_all_packages(name = "node_modules")` makes each dependency available as `:node_modules/<name>`. One [`pnpm-lock.yaml`](pnpm-lock.yaml) locks all the packages. After a change to a `package.json`, run `bazel run //tools/js:pnpm_lock`. pnpm refuses a package release that is less than 7 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 
 [`modules/js_lib`](modules/js_lib/BUILD) is a TypeScript library with a test. Node.js removes the types when it loads the test file, so the test needs no bundle. [`tools/js/tests`](tools/js/tests/BUILD) shows `js_bundle` with React.
 
-[aspect_rules_lint](https://github.com/aspect-build/rules_lint/blob/main/README.md) is configured with [Prettier](https://prettier.io/) as the formatter for TypeScript, JavaScript, JSON, CSS and HTML. [`.prettierignore`](.prettierignore) lists the files that Prettier does not format. The starter has no linter for TypeScript.
+[aspect_rules_lint](https://github.com/aspect-build/rules_lint/blob/main/README.md) is configured with [Prettier](https://prettier.io/) as the formatter for TypeScript, JavaScript, JSON, CSS and HTML. [`.prettierignore`](.prettierignore) lists the files that Prettier does not format.
+
+[ESLint](https://eslint.org/) is the linter, with the recommended rules of ESLint, of [typescript-eslint](https://typescript-eslint.io/) (with type information) and of the React hooks plugin. [`tools/lint/eslint.config.mjs`](tools/lint/eslint.config.mjs) has the rules, and [`tools/lint/package.json`](tools/lint/package.json) has ESLint and its plugins. They are in a package of their own because typescript-eslint needs TypeScript 6 under the name `typescript`, and the root `package.json` has TypeScript 7 there. See [tools/lint/README.md](tools/lint/README.md#typescript-eslint).
 
 ### Electron
 

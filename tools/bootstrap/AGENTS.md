@@ -220,12 +220,12 @@ than the usual folded string precisely so the marker lines are comments, not con
   Bazel binaries — always on per language, no external deps. Prettier, for `js`, is the
   exception: it is an npm package in the root `package.json`.
 - The **`lint` feature** owns *all* static analysis: the rules_lint aspects
-  (ruff / ty / clang-tidy / clippy / pmd / spotbugs), bandit, Go `nogo`,
-  and the gazelle `lint_gen` autogen. It has no linter for `js`. Lint OFF ⇒ none of those and none of their deps
+  (ruff / ty / clang-tidy / clippy / pmd / spotbugs / eslint), bandit, Go `nogo`,
+  and the gazelle `lint_gen` autogen. Lint OFF ⇒ none of those and none of their deps
   (no pmd/spotbugs Maven, no ruff/bandit/ty pip, no nogo registration).
   The gazelle extension itself ships as **composite files**, not a verbatim `directories`
   copy: `gazelle/{lang.go,BUILD,kinds.go,generate.go}` are section-filtered to the selection
-  and the single-language `gazelle/{cpp,rust,java,python}.go` generators ride in
+  and the single-language `gazelle/{cpp,rust,java,python,js}.go` generators ride in
   `[features.lint.composite_language_files]` so an omitted language's generator is absent.
   (A `directories` copy would have leaked every `lang:` marker and shipped all generators.)
   The shared `tools/gazelle/{directives,vocab}` vocabulary is depended on by *every*
@@ -263,8 +263,18 @@ than the usual folded string precisely so the marker lines are comments, not con
   user-managed region starts at the tail of that list and ends after `allowBuilds`, so it
   holds the repo's own package directories and pnpm settings, and a re-bootstrap can
   still refresh the starter's entries. The scaffolder rewrites the `modules/*` entry for
-  a renamed code dir. A re-bootstrap prints a note when it replaces a root `package.json`
-  that is not as the tool left it (`_REPLACED_NOTES`).
+  a renamed code dir. A re-bootstrap prints a note when it replaces a `package.json`
+  of the starter that has different content (`_REPLACED_NOTES`).
+- **ESLint is a package of its own.** With `lint` and `js`, `tools/lint/package.json`
+  (a raw copy, `[features.lint.language_files].js`) has ESLint and its plugins, and
+  `tools/lint/eslint.config.mjs` (composite, for its `//` user-managed region) has the
+  rules. They are not in the root `package.json`, because that file cannot be gated by
+  a feature and because typescript-eslint needs TypeScript 6 under the name `typescript`.
+  In `pnpm-workspace.yaml`, the `tools/lint` package entry and the `packageExtensions`
+  setting for the formatter of rules_lint have `feature:lint` markers. `lint_gen` emits an
+  `eslint_test` for each `ts_check` target, whose target is a `js_library` that the ESLint
+  aspect visits. `tools/js/tests` ships without `lint`, so its BUILD has
+  `# gazelle:lint_ignore`.
   `pnpm-lock.yaml` is a `[seed]`. `//tools/js:pnpm_lock` loads nothing from `@npm`, so
   the lock refresh runs when the lock is absent or stale. `REPO.bazel` ignores every
   `node_modules` directory, so a new package needs no `.bazelignore` entry.
@@ -310,6 +320,14 @@ teardown the bootstrap tool runs when `lint` is dropped on re-bootstrap.
 - **New feature**: add `[features.X]` (+ `requires`); wrap its content in `feature:X`
   markers across composite files; optionally add a `_FEATURE_FINALIZERS` entry.
 - **Gate a lint-only config file**: add it to `[exclude.when_feature_absent].lint`.
+
+## `--review`
+
+`confirm` (the `--review` hook) gates each write of a composite file and the README
+(`_resolve_managed`) and each plain copy that the manifest lists by name
+(`_confirm_copy`: `[core]`, `[languages.X].files`, `[language_files]` and the feature
+equivalents). A declined file stays managed, with the repo's content. Directory copies
+are not gated: a tool directory is the starter's as a whole.
 
 ## Verify
 

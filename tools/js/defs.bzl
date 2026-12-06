@@ -1,6 +1,7 @@
 """Build rules for TypeScript and React code: a bundle and a type check."""
 
 load("@aspect_rules_esbuild//esbuild:defs.bzl", "esbuild")
+load("@aspect_rules_js//js:defs.bzl", "js_library")
 load("@npm//:typescript/package_json.bzl", typescript_bin = "bin")
 
 _TSCONFIG_BASE = Label("//tools/js:tsconfig_base")
@@ -70,15 +71,20 @@ def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", externa
         **kwargs
     )
 
-def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], **kwargs):
+def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], tags = [], visibility = None, testonly = None, **kwargs):
     """Checks the types of TypeScript sources with tsc. A type error fails the build.
 
     esbuild removes the types and does not check them, so this rule is the only
     check. To stop a bundle when the types are wrong, add this target to the
     `srcs` of the bundle.
 
+    The target is a `js_library` of the sources, which builds only when the
+    types are correct. With the `lint` feature, `bazel run //:lint_gen` adds an
+    ESLint test for it. The tag `no-lint` prevents that.
+
     Args:
-        name: Name of the target. The output is `<name>.tsbuildinfo`.
+        name: Name of the target. The type check is `<name>_tsc`, and its output
+            is `<name>.tsbuildinfo`.
         srcs: The TypeScript sources to check.
         tsconfig: The compiler settings of the package. It must extend
             `//tools/js:tsconfig.base.json`, and its `include` selects the
@@ -86,10 +92,14 @@ def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], **kwargs):
         deps: What the sources import: npm packages with their type packages,
             for example `:node_modules/@types/react`, and `js_library` targets
             of the repository.
+        tags: Tags for the two targets.
+        visibility: Visibility of the two targets.
+        testonly: If True, only tests and other testonly targets can use the
+            two targets.
         **kwargs: Passed to the underlying js_run_binary target.
     """
     typescript_bin.tsc(
-        name = name,
+        name = name + "_tsc",
         srcs = srcs + deps + [tsconfig, _TSCONFIG_BASE],
         args = [
             "--project",
@@ -101,5 +111,16 @@ def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], **kwargs):
         ],
         chdir = native.package_name(),
         outs = [name + ".tsbuildinfo"],
+        tags = tags,
+        visibility = visibility,
+        testonly = testonly,
         **kwargs
+    )
+    js_library(
+        name = name,
+        srcs = srcs + [tsconfig, ":" + name + "_tsc"],
+        deps = deps + [_TSCONFIG_BASE],
+        tags = tags,
+        visibility = visibility,
+        testonly = testonly,
     )

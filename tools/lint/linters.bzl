@@ -9,6 +9,10 @@ https://github.com/aspect-build/rules_lint/blob/main/docs/linting.md
 load("@aspect_rules_lint//lint:clang_tidy.bzl", "lint_clang_tidy_aspect")
 # --- END lang:cpp ---
 
+# --- BEGIN lang:js ---
+load("@aspect_rules_lint//lint:eslint.bzl", "lint_eslint_aspect")
+# --- END lang:js ---
+
 # --- BEGIN lang:core ---
 load("@aspect_rules_lint//lint:lint_test.bzl", "lint_test")
 # --- END lang:core ---
@@ -56,6 +60,24 @@ clang_tidy = lint_clang_tidy_aspect(
 
 clang_tidy_test = lint_test(aspect = clang_tidy)
 # --- END lang:cpp ---
+
+# --- BEGIN lang:js ---
+# The sources of a `ts_check` target from //tools/js:defs.bzl are a js_library,
+# which this aspect visits. Some rules of the config use the types, so the
+# library has the tsconfig.json and the npm packages of the sources.
+eslint = lint_eslint_aspect(
+    binary = Label("//tools/lint:eslint"),
+    configs = [Label("//tools/lint:eslint_config")],
+    # ESLint looks for its config file in the directory of a source and above,
+    # and the file is not at the root of the repository.
+    args = [
+        "--config",
+        "tools/lint/eslint.config.mjs",
+    ],
+)
+
+eslint_test = lint_test(aspect = eslint)
+# --- END lang:js ---
 
 # --- BEGIN lang:rust ---
 def clippy_test(name, srcs, tags = None, **kwargs):

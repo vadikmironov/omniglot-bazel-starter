@@ -1,3 +1,5 @@
+load("//tools/lint:linters.bzl", "eslint_test")
+
 # The publish feature has no rule for a JavaScript package.
 # gazelle:publish_ignore
 
@@ -34,4 +36,11 @@ js_test(
         ":js_lib_types",
     ],
     entry_point = "tests/test_hello_world_lib.ts",
+)
+
+eslint_test(
+    name = "js_lib_types.lint",
+    size = "small",
+    srcs = [":js_lib_types"],
+    tags = ["lint"],
 )

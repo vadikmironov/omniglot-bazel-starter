@@ -62,6 +62,7 @@ MANAGED_SOURCE_FILES = [
     "pnpm-workspace.yaml",
     "REPO.bazel",
     ".prettierignore",
+    "tools/lint/eslint.config.mjs",
 ]
 
 
@@ -443,12 +444,12 @@ class TestRebootstrapJs(_ScaffoldHarness):
         self.assertNotIn("modules/app/package.json", result.files)
         self.assertEqual(result.orphans, {})
         # The replacement removed an entry of the repo, so the run says so.
-        self.assertIn("note: package.json is the starter's file and was replaced.", out.getvalue())
+        self.assertIn("note: package.json was replaced with the starter's file.", out.getvalue())
 
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            self._scaffold_into(target, {"js"})  # as the tool left it: no note
-        self.assertNotIn("package.json is the starter's file", out.getvalue())
+            self._scaffold_into(target, {"js"})  # equal to the starter's: no note
+        self.assertNotIn("package.json was replaced", out.getvalue())
 
     def test_adding_js_to_a_repo_with_its_own_root_package_json_says_so(self) -> None:
         target = self._fresh_target()
@@ -460,20 +461,65 @@ class TestRebootstrapJs(_ScaffoldHarness):
         with contextlib.redirect_stdout(out):
             self._scaffold_into(target, {"python", "js"})  # re-bootstrap, adding js
         self.assertNotIn("left-pad", root.read_text())
-        self.assertIn("note: package.json is the starter's file and was replaced.", out.getvalue())
+        self.assertIn("note: package.json was replaced with the starter's file.", out.getvalue())
         self.assertIn("package.json of a package", out.getvalue())
 
     def test_unedited_js_rebootstrap_is_idempotent(self) -> None:
         target = self._fresh_target()
-        self._scaffold_into(target, {"js"}, features={"electron"})
+        self._scaffold_into(target, {"js", "go"}, features={"electron", "lint"})
         managed = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"]
         managed += ["MODULE.bazel", "BUILD", ".gitignore", "tools/format/BUILD", "tools/js/BUILD"]
         managed += ["tools/electron/defs.bzl", "README.md"]
+        managed += ["tools/lint/package.json", "tools/lint/eslint.config.mjs", "tools/lint/BUILD"]
         before = {rel: (target / rel).read_text() for rel in managed}
 
-        result = self._scaffold_into(target, {"js"}, features={"electron"})  # re-bootstrap, no edits
+        result = self._scaffold_into(target, {"js", "go"}, features={"electron", "lint"})  # no edits
         self.assertEqual({rel: (target / rel).read_text() for rel in managed}, before)
         self.assertEqual(result.orphans, {})
+
+    def test_eslint_config_user_objects_survive(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js", "go"}, features={"lint"})
+        config = target / "tools" / "lint" / "eslint.config.mjs"
+        entry = '  { rules: { "no-console": "error" } },'
+        marker = "  // --- END user-managed ---"
+        config.write_text(config.read_text().replace(marker, f"{entry}\n{marker}", 1))
+        self.assertIn(entry, config.read_text())
+
+        self._scaffold_into(target, {"js", "go"}, features={"lint"})  # re-bootstrap
+        result = config.read_text()
+        self.assertIn(entry, result, "user ESLint object lost on re-bootstrap")
+        self.assertIn("tseslint.configs.recommendedTypeChecked", result, "starter baseline lost on re-bootstrap")
+        # The user's object is an argument of defineConfig, after the starter's.
+        self.assertLess(result.index("recommendedTypeChecked"), result.index(entry))
+        self.assertLess(result.index(entry), result.rindex(");"))
+
+    def test_lint_feature_adds_and_removes_the_eslint_wiring(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        workspace = target / "pnpm-workspace.yaml"
+        self._add_to_region(workspace, "  - apps/*")
+        self.assertNotIn("tools/lint", workspace.read_text())
+
+        self._scaffold_into(target, {"js", "go"}, features={"lint"})  # add lint
+        text = workspace.read_text()
+        self.assertIn("  - tools/lint\n", text)
+        self.assertIn("packageExtensions:", text)
+        self.assertIn("  - apps/*\n", text, "user package directory lost when lint was added")
+        self.assertTrue((target / "tools" / "lint" / "package.json").is_file())
+
+        prune = compute_prune_set(self.manifest, {"js", "go"}, {"lint"}, {"js", "go"}, set())
+        self.assertLessEqual(
+            {"tools/lint/package.json", "tools/lint/eslint.config.mjs", "tools/lint/gazelle/js.go"}, prune
+        )
+        prune_paths(target, [r for r in prune if (target / r).exists()])
+        self._scaffold_into(target, {"js", "go"})  # drop lint
+        text = workspace.read_text()
+        self.assertNotIn("tools/lint", text)
+        self.assertNotIn("packageExtensions", text)
+        self.assertIn("  - apps/*\n", text)
+        for rel in ("package.json", "eslint.config.mjs", "linters.bzl", "BUILD", "gazelle/js.go"):
+            self.assertFalse((target / "tools" / "lint" / rel).exists(), f"tools/lint/{rel} should be pruned")
 
 
 class TestReviewComparesLikeWithLike(_ScaffoldHarness):
@@ -512,6 +558,76 @@ class TestReviewComparesLikeWithLike(_ScaffoldHarness):
         self.assertNotIn(self.manifest.original_name, new_content, "the starter's name must not be offered")
         changed = set(existing.splitlines()) ^ set(new_content.splitlines())
         self.assertEqual(changed, {"# a local edit outside any user-managed region"})
+
+
+class TestReviewCoversFilesListedByName(_ScaffoldHarness):
+    """``--review`` also asks about a plain copy that the manifest lists by
+    name, such as a root config file. A file of a tool directory is not asked
+    about."""
+
+    def _answering(self, answer: bool) -> tuple[list[str], ConfirmOverwrite]:
+        asked: list[str] = []
+
+        def confirm(dst: Path, existing: str, new_content: str) -> bool:
+            asked.append(dst.name)
+            return answer
+
+        return asked, confirm
+
+    def test_a_changed_config_file_is_asked_about_and_can_be_kept(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"python"})
+        config = target / "ty.toml"
+        starter = config.read_text()
+        config.write_text(starter + "# a local setting\n")
+
+        asked, confirm = self._answering(False)
+        result = self._scaffold_into(target, {"python"}, confirm=confirm)
+        self.assertEqual(asked, ["ty.toml"])
+        self.assertEqual(config.read_text(), starter + "# a local setting\n", "a declined file must stay")
+        # Kept, and still a file of the tool: in the inventory, never an orphan.
+        self.assertIn("ty.toml", result.files)
+        self.assertEqual(result.orphans, {})
+
+        asked, confirm = self._answering(True)
+        self._scaffold_into(target, {"python"}, confirm=confirm)
+        self.assertEqual(asked, ["ty.toml"])
+        self.assertEqual(config.read_text(), starter)
+
+    def test_a_changed_root_package_json_is_asked_about(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        root = target / "package.json"
+        starter = root.read_text()
+        edited = starter.replace('"devDependencies": {', '"devDependencies": {\n    "left-pad": "1.3.0",', 1)
+        root.write_text(edited)
+
+        asked, confirm = self._answering(False)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self._scaffold_into(target, {"js"}, confirm=confirm)
+        self.assertEqual(asked, ["package.json"])
+        self.assertEqual(root.read_text(), edited)
+        self.assertNotIn("was replaced", out.getvalue())
+
+        asked, confirm = self._answering(True)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self._scaffold_into(target, {"js"}, confirm=confirm)
+        self.assertEqual(root.read_text(), starter)
+        self.assertIn("note: package.json was replaced with the starter's file.", out.getvalue())
+
+    def test_a_file_of_a_tool_directory_is_replaced_without_a_question(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        tool_file = target / "tools" / "js" / "defs.bzl"
+        starter = tool_file.read_text()
+        tool_file.write_text(starter + "# a local edit\n")
+
+        asked, confirm = self._answering(False)
+        self._scaffold_into(target, {"js"}, confirm=confirm)
+        self.assertEqual(asked, [])
+        self.assertEqual(tool_file.read_text(), starter)
 
 
 class TestRenameTouchesOnlyWhatTheToolWrote(_ScaffoldHarness):

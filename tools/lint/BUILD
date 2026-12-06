@@ -6,9 +6,18 @@
 # no rules_lint_human output group, and any auto-generated lint_test
 # would fail analysis. lint_ignore opts the entire package out.
 
+# --- BEGIN lang:js ---
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+# --- END lang:js ---
+
 # --- BEGIN lang:cpp ---
 load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
 # --- END lang:cpp ---
+
+# --- BEGIN lang:js ---
+load("@npm//:defs.bzl", "npm_link_all_packages")
+load("@npm//tools/lint:eslint/package_json.bzl", eslint_bin = "bin")
+# --- END lang:js ---
 
 # --- BEGIN lang:java ---
 load("@rules_java//java:defs.bzl", "java_binary")
@@ -78,6 +87,26 @@ java_binary(
     ),
 )
 # --- END lang:java ---
+
+# --- BEGIN lang:js ---
+# The npm packages of package.json in this directory: ESLint and its plugins.
+# They are in a package of their own because ESLint needs TypeScript 6 under
+# the name `typescript`, and the root package.json has TypeScript 7 there.
+npm_link_all_packages(name = "node_modules")
+
+eslint_bin.eslint_binary(name = "eslint")
+
+js_library(
+    name = "eslint_config",
+    srcs = ["eslint.config.mjs"],
+    deps = [
+        ":node_modules/@eslint/js",
+        ":node_modules/eslint",
+        ":node_modules/eslint-plugin-react-hooks",
+        ":node_modules/typescript-eslint",
+    ],
+)
+# --- END lang:js ---
 
 # --- BEGIN lang:rust ---
 # Assertion script for the native rules_rust clippy gate (see

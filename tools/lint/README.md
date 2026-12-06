@@ -19,10 +19,10 @@ bazel run //:lint_gen -- -mode diff
 ## How It Works
 
 `//:lint_gen` is a Gazelle driver that walks every BUILD file, identifies
-canonical source rules (`cc_*`, `rust_*`, `java_*`, `py_*`), and emits a
-sibling lint_test target per rule, tagged `lint`. Python (ruff), C++ (clang-tidy)
-and Java (PMD, SpotBugs) run via `aspect_rules_lint` aspects; Rust (clippy) runs
-via native `rules_rust` — see [Rust clippy](#rust-clippy) below.
+canonical source rules (`cc_*`, `rust_*`, `java_*`, `py_*`, `ts_check`), and emits a
+sibling lint_test target per rule, tagged `lint`. Python (ruff), C++ (clang-tidy),
+Java (PMD, SpotBugs) and TypeScript (ESLint) run via `aspect_rules_lint` aspects;
+Rust (clippy) runs via native `rules_rust` — see [Rust clippy](#rust-clippy) below.
 
 | Source rule kinds | Generated kind | Tool | Test name suffix |
 |-------------------|----------------|------|------------------|
@@ -31,6 +31,7 @@ via native `rules_rust` — see [Rust clippy](#rust-clippy) below.
 | `java_binary`, `java_library` | `pmd_test` | PMD (`aspect_rules_lint`) | `.pmd_lint` |
 | `java_binary`, `java_library` | `spotbugs_test` | SpotBugs (`aspect_rules_lint`) | `.spotbugs_lint` |
 | `py_binary`, `py_library` | `ruff_test` | ruff (`aspect_rules_lint`) | `.lint` |
+| `ts_check` | `eslint_test` | ESLint (`aspect_rules_lint`) | `.lint` |
 
 Java emits two lint tests per source rule (PMD + SpotBugs); the suffixes keep
 their names distinct. `cc_test`, `java_test`, and `py_test` stay outside their
@@ -63,6 +64,34 @@ offered upstream, moves that directory to the end, as `-idirafter`, and turns
 `-nostdinc` into `-nostdlibinc`, so clang-tidy finds its own built-in headers
 before GCC's. Under the LLVM toolchain it changes nothing. CI lints
 [`fixtures/`](fixtures) under hermetic GCC to check it.
+
+### TypeScript ESLint
+
+`ts_check` from [`//tools/js:defs.bzl`](../js/defs.bzl) is the source rule. Its
+target is a `js_library` with the sources, their `tsconfig.json` and their npm
+packages. The rules of typescript-eslint that use the types need all three, so
+a plain `js_library` gets no lint test.
+
+[`eslint.config.mjs`](eslint.config.mjs) has the rules: the recommended sets of
+ESLint, of typescript-eslint (with type information) and of the React hooks
+plugin. Put your own configuration objects in its `user-managed` region. The
+bootstrap tool keeps that region when it re-bootstraps the repo. The file is
+not at the root of the repository, so the aspect gives its path to ESLint with
+`--config`.
+
+ESLint and its plugins are the packages of [`package.json`](package.json) in
+this directory, which is a package of the pnpm workspace. They are not in the
+root `package.json` for two reasons. They ship only with the `lint` feature.
+And typescript-eslint needs the compiler API of TypeScript 6 under the name
+`typescript`, while the root `package.json` has TypeScript 7 there for the
+type check.
+
+The formatter of `aspect_rules_lint` 2.9.1 loads `chalk` from the dependencies
+of ESLint, and ESLint 10 has no `chalk`. A `packageExtensions` setting in
+[`pnpm-workspace.yaml`](../../pnpm-workspace.yaml) adds it.
+
+CI lints [`fixtures/unawaited_promise.ts`](fixtures/unawaited_promise.ts), which
+must fail. ESLint finds its problem only if it has the types.
 
 ### Rust clippy
 
@@ -207,6 +236,11 @@ unit can fail to compile, and clang-tidy then applies no fixes. Fix-its that
 overlap are skipped; run the command a second time to apply them. Review the
 result with `git diff`, then format the headers as above.
 
+### TypeScript (ESLint)
+
+The fix command above works with `%eslint` in the list of aspects. Not every
+rule has a fix.
+
 ### Rust (clippy)
 
 Native `rust_clippy` has no Bazel auto-fix (clippy's `--fix` needs cargo, which
@@ -223,13 +257,15 @@ Style-only issues are formatting, not clippy: run `bazel run //tools/format:form
 
 - [`gazelle/`](gazelle/) — the Gazelle language extension (Go). Each
   per-language generator lives in its own `cpp.go` / `rust.go` / `java.go` /
-  `python.go` file, wrapped in `// --- BEGIN lang:X ---` markers so a
+  `python.go` / `js.go` file, wrapped in `// --- BEGIN lang:X ---` markers so a
   scaffolded fork compiles only the languages it selected.
 - [`linters.bzl`](linters.bzl) — defines the `aspect_rules_lint` aspects
-  (`clang_tidy`, `pmd`, `spotbugs`, `ruff`) and their `*_test` factories, plus
+  (`clang_tidy`, `pmd`, `spotbugs`, `ruff`, `eslint`) and their `*_test` factories, plus
   the native-`rules_rust` `clippy_test` macro. The gazelle extension references
   all of them.
-- [`BUILD`](BUILD) — wraps `clang-tidy`, `pmd`, and `spotbugs` as Bazel
+- [`BUILD`](BUILD) — wraps `clang-tidy`, `pmd`, `spotbugs` and `eslint` as Bazel
   binaries that the aspects invoke, and exports `clippy_assert_empty.sh`.
+- [`package.json`](package.json), [`eslint.config.mjs`](eslint.config.mjs) —
+  ESLint with its plugins, and its rules.
 - [`clippy_assert_empty.sh`](clippy_assert_empty.sh) — the Rust clippy gate's
   check: fails when captured clippy output is non-empty.

@@ -1,3 +1,7 @@
+# This directory ships without the `lint` feature, so `lint_gen` must add no
+# lint test here.
+# gazelle:lint_ignore
+
 load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@npm//:defs.bzl", "npm_link_all_packages")

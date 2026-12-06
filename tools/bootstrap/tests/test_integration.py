@@ -628,13 +628,46 @@ def _create_java_bad(modules: Path) -> None:
     )
 
 
+def _create_js_bad(modules: Path) -> None:
+    d = modules / "bad_js"
+    _write(
+        d / "BUILD",
+        """\
+        load("//tools/js:defs.bzl", "ts_check")
+
+        ts_check(name = "bad_js", srcs = ["bad.ts"])
+    """,
+    )
+    _write(
+        d / "tsconfig.json",
+        """\
+        {
+          "extends": "../../tools/js/tsconfig.base.json",
+          "include": ["*.ts"]
+        }
+    """,
+    )
+    # A promise without a handler triggers @typescript-eslint/no-floating-promises.
+    # ESLint finds it only with the types, and tsc accepts the file.
+    _write(
+        d / "bad.ts",
+        """\
+        async function load(): Promise<number> {
+          return await Promise.resolve(1);
+        }
+
+        load();
+    """,
+    )
+
+
 _BAD_CREATORS: dict[str, Callable[[Path], None]] = {
     "python": _create_python_bad,
     "cpp": _create_cpp_bad,
     "rust": _create_rust_bad,
     "java": _create_java_bad,
+    "js": _create_js_bad,
     # Go has no rules_lint linter (nogo runs at build time) — skip
-    # The lint feature has no linter for JavaScript/TypeScript — skip
 }
 
 

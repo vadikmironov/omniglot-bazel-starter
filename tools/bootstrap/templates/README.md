@@ -266,8 +266,12 @@ except the files that `.prettierignore` lists.
 # --- END lang:js ---
 # --- BEGIN feature:lint lang:js ---
 
-The lint feature has no linter for TypeScript and JavaScript: `lint_gen` makes
-no lint tests for these sources.
+ESLint is the linter. `bazel run //:lint_gen` adds an ESLint test for each
+`ts_check` target. The rules are in `tools/lint/eslint.config.mjs`: put your own
+configuration objects in its user-managed region. Some rules use the types, so
+a problem in the types of a source can also show as an ESLint problem. ESLint
+and its plugins are the packages of `tools/lint/package.json`. A re-bootstrap
+replaces that file.
 # --- END feature:lint lang:js ---
 # --- BEGIN feature:electron ---
 
