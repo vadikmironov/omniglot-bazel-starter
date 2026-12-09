@@ -19,7 +19,7 @@ require (
 )
 
 // --- BEGIN exclude ---
-require golang.org/x/net v0.63.0
+require golang.org/x/net v0.64.0
 
 // --- END exclude ---
 
@@ -29,7 +29,7 @@ require (
 	// Imported directly by //tools/profile/pb2folded, so this is needed by
 	// every profiling scaffold — not just the C++ one, which additionally
 	// runs the pprof CLI as a tool (below).
-	github.com/google/pprof v0.0.0-20261202234627-4b15199a2382
+	github.com/google/pprof v0.0.0-20261207092506-5fc685c84086
 // --- END feature:profiling ---
 )
 
