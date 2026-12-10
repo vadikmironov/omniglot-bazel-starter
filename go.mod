@@ -3,23 +3,23 @@ module omniglot-bazel-starter
 go 1.26.0
 
 require (
-	github.com/bazelbuild/bazel-gazelle v0.54.0
+	github.com/bazelbuild/bazel-gazelle v0.55.0
 	github.com/stretchr/testify v1.12.1
 )
 
 require (
-	github.com/bazel-contrib/bazel-gazelle/v2 v2.0.0-3 // indirect
+	github.com/bazel-contrib/bazel-gazelle/v2 v2.0.0-beta.1 // indirect
 	github.com/bazelbuild/buildtools v0.0.0-20250930140053-2eb4fccefb52 // indirect
 	github.com/chzyer/readline v1.5.1 // indirect
 	github.com/ianlancetaylor/demangle v0.0.0-20250417193237-f615e6bd150b // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/mod v0.23.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/tools/go/vcs v0.1.0-deprecated // indirect
 )
 
 // --- BEGIN exclude ---
-require golang.org/x/net v0.64.0
+require golang.org/x/net v0.65.0
 
 // --- END exclude ---
 
