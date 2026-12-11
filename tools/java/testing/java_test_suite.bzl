@@ -133,7 +133,7 @@ def java_test_suite(
             test_class = test_class,
             deps = deps,
             runtime_deps = runtime_deps,
-            **test_kwargs
+            **test_kwargs,
         )
 
         test_names.append(":" + test_name)

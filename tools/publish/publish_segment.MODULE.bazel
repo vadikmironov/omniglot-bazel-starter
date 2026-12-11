@@ -50,13 +50,18 @@ bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
 
 # The bundled jq toolchain pins jq 1.7 and offers no Windows arm64 platform, so
 # anything pulling it in fails to resolve there. jq has published the binary
-# since 1.8.0. Drop once this lands upstream; see the patch header.
+# since 1.8.0. Its copy toolchains shadow bazel_lib's, which breaks every
+# copy_to_directory action from bazel_lib 3.8.0 on. Drop each patch once it
+# lands upstream; see the patch headers. The version is pinned because Bazel
+# applies a MODULE.bazel patch to every version it reads during resolution.
 single_version_override(
     module_name = "aspect_bazel_lib",
     patch_strip = 1,
     patches = [
         "//tools/publish/patches:aspect_bazel_lib_2.22.5_jq_windows_arm64.patch",
+        "//tools/publish/patches:aspect_bazel_lib_2.22.5_drop_shadowing_toolchains.patch",
     ],
+    version = "2.22.5",
 )
 
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")

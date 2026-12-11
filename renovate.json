@@ -110,12 +110,14 @@
       ]
     },
     {
-      "description": "Each of these needs a hand edit when it moves, so it stays out of the bazel modules group and cannot block every other module bump. rules_foreign_cc and gcc_toolchain carry patches in tools/*/patches (see #9) that must be re-checked or dropped. aspect_rules_lint sets the ruff version, so the ruff pre-commit hook has to move in the same PR.",
+      "description": "Each of these needs a hand edit when it moves, so it stays out of the bazel modules group and cannot block every other module bump. rules_foreign_cc, gcc_toolchain, aspect_bazel_lib and bazel_lib carry patches in tools/*/patches (see #9) that must be re-checked or dropped. aspect_rules_lint sets the ruff version, so the ruff pre-commit hook has to move in the same PR.",
       "matchManagers": ["bazel-module"],
       "matchPackageNames": [
         "aspect_rules_lint",
         "rules_foreign_cc",
-        "gcc_toolchain"
+        "gcc_toolchain",
+        "aspect_bazel_lib",
+        "bazel_lib"
       ],
       "groupName": null
     },

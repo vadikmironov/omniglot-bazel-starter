@@ -105,7 +105,7 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
         app_name = app_name or name,
         dirs = dirs,
         main = main,
-        **kwargs
+        **kwargs,
     )
 
     tags = kwargs.pop("tags", [])
@@ -126,5 +126,5 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             ],
             tags = tags + extra_tags,
             deps = [Label("@rules_shell//shell/runfiles")],
-            **kwargs
+            **kwargs,
         )

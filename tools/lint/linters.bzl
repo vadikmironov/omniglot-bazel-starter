@@ -107,7 +107,7 @@ def clippy_test(name, srcs, tags = None, **kwargs):
         args = ["$(rootpath :{})".format(clippy)],
         data = [":" + clippy],
         tags = tags if tags != None else [],
-        **kwargs
+        **kwargs,
     )
 
 # --- END lang:rust ---

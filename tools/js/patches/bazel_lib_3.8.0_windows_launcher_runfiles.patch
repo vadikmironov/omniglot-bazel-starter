@@ -1,0 +1,33 @@
+Set RUNFILES_MANIFEST_FILE when the Windows launcher runs its sibling script
+
+From 3.8.0 the launcher runs the shell script next to it directly and
+calls :rlocation only when that script is missing. :rlocation was also
+what set RUNFILES_MANIFEST_FILE, and a script that finds its runfiles
+through it, such as a rules_js js_binary, loses them when Bazel sets no
+runfiles variables: as a tool in a build action. tsc then fails with
+"RUNFILES environment variable is not set".
+
+This keeps the direct run and sets RUNFILES_MANIFEST_FILE the way
+:rlocation does, without failing when no manifest exists.
+
+The change that introduced it:
+https://github.com/bazel-contrib/bazel-lib/pull/1296
+
+diff --git a/lib/windows_utils.bzl b/lib/windows_utils.bzl
+--- a/lib/windows_utils.bzl
++++ b/lib/windows_utils.bzl
+@@ -91,7 +91,13 @@
+ set RUNFILES_MANIFEST_ONLY=1
+ {rlocation_function}
+ set "run_script=%~dp0{sh_basename}"
+-if not exist "!run_script!" call :rlocation "{sh_script}" run_script
++if exist "!run_script!" (
++  if exist "!RUNFILES_DIR!" set "RUNFILES_MANIFEST_FILE=!RUNFILES_DIR!_manifest"
++  if not defined RUNFILES_MANIFEST_FILE set "RUNFILES_MANIFEST_FILE=%~f0.runfiles\MANIFEST"
++  if not exist "!RUNFILES_MANIFEST_FILE!" set "RUNFILES_MANIFEST_FILE=%~f0.runfiles_manifest"
++) else (
++  call :rlocation "{sh_script}" run_script
++)
+ set "run_script=!run_script:\=/!"
+ for %%a in ("{bash_bin}") do set "bash_bin_dir=%%~dpa"
+ set PATH=%bash_bin_dir%;%PATH%
