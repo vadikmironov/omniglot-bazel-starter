@@ -50,13 +50,13 @@
       "groupName": "cargo crates"
     },
     {
-      "description": "An npm update waits until the release is 7 days old, the same limit as minimumReleaseAge in pnpm-workspace.yaml. The pnpm that Bazel pins writes pnpm-lock.yaml, not Renovate, so the lock comes from the pnpm version that rules_js reads. MODULE.bazel.lock does not record pnpm-lock.yaml, so no refresh of that lock follows.",
+      "description": "An npm update waits until the release is 7 days old, the same limit as minimumReleaseAge in pnpm-workspace.yaml. The pnpm that Bazel pins writes pnpm-lock.yaml, not Renovate, so the lock comes from the pnpm version that rules_js reads. MODULE.bazel.lock does not record pnpm-lock.yaml, so no refresh of that lock follows. ANDROID_HOME is blanked as for the Maven repin below.",
       "matchManagers": ["npm"],
       "groupName": "npm packages",
       "minimumReleaseAge": "7 days",
       "skipArtifactsUpdate": true,
       "postUpgradeTasks": {
-        "commands": ["bazel run //tools/js:pnpm_lock"],
+        "commands": ["bazel run --repo_env=ANDROID_HOME= //tools/js:pnpm_lock"],
         "executionMode": "branch",
         "installTools": {
           "bazelisk": {}
@@ -71,6 +71,12 @@
       "prBodyNotes": [
         "**Hand edit necessary**: change the Electron archives in `tools/electron/electron_segment.MODULE.bazel` to this version in this pull request. The steps are in that file."
       ]
+    },
+    {
+      "description": "@types/node follows the Node.js major that runs the code: rules_nodejs's default, Node.js 22 (tools/js/js_segment.MODULE.bazel has no node.toolchain() call). Move both together.",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["@types/node"],
+      "allowedVersions": "<23"
     },
     {
       "description": "Bazel module bumps all land in one MODULE.bazel.lock refresh, so they group — except the maven_install artifacts, which need a repin, and the modules carrying local patches; both are split out below.",
