@@ -6,7 +6,12 @@
 # Please find documentation here:
 # https://github.com/bazelbuild/rules_cc/releases
 #
-bazel_dep(name = "rules_cc", version = "0.2.30")
+# Held at 0.2.29 (see renovate.json): 0.2.30 drops the macOS libtool flags from
+# unix_cc_toolchain_config, which toolchains_llvm builds on, so every macOS
+# static library fails with "-o option: must be specified".
+# https://github.com/bazelbuild/rules_cc/commit/4bd9bd524c56e6ff64013ce0c22e80290f605d56
+#
+bazel_dep(name = "rules_cc", version = "0.2.29")
 
 #
 # rules_foreign_cc block

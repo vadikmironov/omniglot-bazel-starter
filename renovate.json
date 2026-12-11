@@ -101,6 +101,12 @@
       "allowedVersions": "<7.29.0"
     },
     {
+      "description": "rules_cc stays below 0.2.30, which drops the macOS libtool flags from unix_cc_toolchain_config. toolchains_llvm builds its toolchain on that config, so every macOS static library fails with \"-o option: must be specified\". Lift once toolchains_llvm handles 0.2.30; its own update to it fails the same way.",
+      "matchManagers": ["bazel-module"],
+      "matchPackageNames": ["rules_cc"],
+      "allowedVersions": "<0.2.30"
+    },
+    {
       "description": "Distroless images are digest pins on floating tags rebuilt continuously upstream — no versioned releases exist to render a changelog from. Link the source and say so in the PR body instead. Grouped because the digests refresh together and land in one MODULE.bazel.lock refresh.",
       "matchPackageNames": ["/^gcr_io_distroless_/"],
       "groupName": "distroless base images",
