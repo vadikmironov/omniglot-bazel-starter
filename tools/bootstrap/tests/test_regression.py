@@ -750,5 +750,32 @@ class TestReadmeTemplate(unittest.TestCase):
             self.assertEqual("eslint.config.mjs" in rendered, expected, f"ESLint text for {langs} {feats}")
 
 
+class TestRenovateFindsTheLlvmRelease(unittest.TestCase):
+    """The regex manager in renovate.json finds the LLVM release in the file it names.
+
+    Nothing else fails when a rewrite of the segment stops the match: Renovate
+    then proposes no LLVM update, and reports nothing.
+    """
+
+    def test_one_match_string_finds_the_default_release(self) -> None:
+        root = _find_source_root()
+        segment = "tools/cpp/llvm_segment.MODULE.bazel"
+        config = json.loads((root / "renovate.json").read_text())
+        managers = [m for m in config["customManagers"] if m["depNameTemplate"] == "llvm/llvm-project"]
+        self.assertEqual(len(managers), 1)
+        (manager,) = managers
+
+        (file_pattern,) = manager["managerFilePatterns"]
+        self.assertRegex(segment, file_pattern.strip("/"))
+
+        # Renovate names a group (?<name>...), and Python (?P<name>...).
+        patterns = [pattern.replace("(?<", "(?P<") for pattern in manager["matchStrings"]]
+        text = (root / segment).read_text()
+        found = [match["currentValue"] for pattern in patterns for match in re.finditer(pattern, text)]
+        self.assertEqual(len(found), 1, f"{segment}: the match strings found {found}")
+        # The default entry, not the one of a platform that is held back.
+        self.assertRegex(text, rf'llvm_versions? = (\{{\s*"": )?"{re.escape(found[0])}"')
+
+
 if __name__ == "__main__":
     unittest.main()
