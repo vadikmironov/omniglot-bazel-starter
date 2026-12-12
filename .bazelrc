@@ -52,6 +52,16 @@ common --repo_env=DO_NOT_TRACK=1
 startup --windows_enable_symlinks
 # --- END lang:core ---
 
+# --- BEGIN lang:js ---
+# On Windows, start each js_binary through a native launcher and not through a
+# bash script. A build, a test and a start of a JavaScript target then need no
+# Unix shell. rules_js calls this launcher experimental.
+build:windows --@aspect_rules_js//js:use_hermetic_launcher
+
+# With the native launcher, a js_test finds Node.js only in a runfiles tree.
+build:windows --enable_runfiles
+# --- END lang:js ---
+
 # --- BEGIN feature:publish ---
 # Authenticated downloads from private registries (Artifactory, private BCR, etc.)
 # The credential helper reads ~/.netrc — hosts without an entry get no auth headers.

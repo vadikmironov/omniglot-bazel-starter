@@ -166,10 +166,11 @@ class TestLoadManifest(unittest.TestCase):
         self.assertEqual(clf.get("js"), ["tools/lint/gazelle/js.go", "tools/lint/eslint.config.mjs"])
         # Marker-free raw copies gated on feature AND language: the
         # aspect_rules_lint patch for clang-tidy, the rust clippy gate, and
-        # the package.json with ESLint and its plugins.
+        # the package.json with ESLint and its plugins, and the preload
+        # script of ESLint.
         self.assertIn("tools/lint/patches/BUILD", feat.language_files.get("cpp", []))
         self.assertEqual(feat.language_files.get("rust"), ["tools/lint/clippy_assert_empty.sh"])
-        self.assertEqual(feat.language_files.get("js"), ["tools/lint/package.json"])
+        self.assertEqual(feat.language_files.get("js"), ["tools/lint/package.json", "tools/lint/eslint_exit_code.cjs"])
 
     def test_remote_cache_feature(self) -> None:
         """remote_cache is a file-less feature that gates BuildBuddy wiring via markers."""
@@ -500,16 +501,19 @@ class TestResolveFiles(unittest.TestCase):
         self.assertNotIn(script, resolve_files(self.manifest, {"rust"}, set()).copy)
 
     def test_resolve_eslint_files_need_lint_and_js(self) -> None:
-        """The ESLint package.json (plain copy), config and generator (composite)
-        ship only when the lint feature AND js are selected."""
-        package, composite = "tools/lint/package.json", ["tools/lint/eslint.config.mjs", "tools/lint/gazelle/js.go"]
+        """The ESLint package.json and preload script (plain copies), config and
+        generator (composite) ship only when the lint feature AND js are selected."""
+        copies = ["tools/lint/package.json", "tools/lint/eslint_exit_code.cjs"]
+        composite = ["tools/lint/eslint.config.mjs", "tools/lint/gazelle/js.go"]
         resolved = resolve_files(self.manifest, {"js"}, {"lint"})
-        self.assertIn(package, resolved.copy)
+        for f in copies:
+            self.assertIn(f, resolved.copy)
         for f in composite:
             self.assertIn(f, resolved.composite)
         for langs, feats in (({"python"}, {"lint"}), ({"js"}, set()), ({"js"}, {"electron"})):
             other = resolve_files(self.manifest, langs, feats)
-            self.assertNotIn(package, other.copy, f"{package} with {langs} {feats}")
+            for f in copies:
+                self.assertNotIn(f, other.copy, f"{f} with {langs} {feats}")
             for f in composite:
                 self.assertNotIn(f, other.composite, f"{f} with {langs} {feats}")
 

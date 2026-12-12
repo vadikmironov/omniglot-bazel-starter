@@ -94,7 +94,20 @@ java_binary(
 # the name `typescript`, and the root package.json has TypeScript 7 there.
 npm_link_all_packages(name = "node_modules")
 
-eslint_bin.eslint_binary(name = "eslint")
+config_setting(
+    name = "native_js_launcher",
+    flag_values = {"@aspect_rules_js//js:use_hermetic_launcher": "True"},
+)
+
+# eslint_exit_code.cjs tells you why the native launcher needs the script.
+eslint_bin.eslint_binary(
+    name = "eslint",
+    data = ["eslint_exit_code.cjs"],
+    node_options = select({
+        ":native_js_launcher": ["--require=$$JS_BINARY__RUNFILES/$(rlocationpath eslint_exit_code.cjs)"],
+        "//conditions:default": [],
+    }),
+)
 
 js_library(
     name = "eslint_config",

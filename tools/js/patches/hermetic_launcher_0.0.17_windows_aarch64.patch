@@ -1,0 +1,74 @@
+Register toolchains for the prebuilt Windows aarch64 stubs
+
+Release 0.0.17 downloads the launcher stubs for Windows on aarch64 but
+registers no toolchain for them. With the rules_js flag
+use_hermetic_launcher, a js_binary then gets a placeholder and not a
+launcher, and each build action that uses the js_binary fails.
+
+This is the upstream change, without its README and its tests:
+https://github.com/hermeticbuild/hermetic-launcher/pull/94
+
+Remove this patch when rules_js selects a release that has the change.
+
+diff --git a/launcher/private/prebuilt/BUILD.bazel b/launcher/private/prebuilt/BUILD.bazel
+--- a/launcher/private/prebuilt/BUILD.bazel
++++ b/launcher/private/prebuilt/BUILD.bazel
+@@ -11,6 +11,7 @@
+     finalizers = {
+         "aarch64_linux": "@finalize_stub_aarch64_linux//file",
+         "aarch64_macos": "@finalize_stub_aarch64_macos//file",
++        "aarch64_windows": "@finalize_stub_aarch64_windows//file",
+         "s390x_linux": "@finalize_stub_s390x_linux//file",
+         "x86_64_linux": "@finalize_stub_x86_64_linux//file",
+         "x86_64_macos": "@finalize_stub_x86_64_macos//file",
+@@ -19,6 +20,7 @@
+     templates = {
+         "aarch64_linux": "@runfiles_stub_aarch64_linux//file",
+         "aarch64_macos": "@runfiles_stub_aarch64_macos//file",
++        "aarch64_windows": "@runfiles_stub_aarch64_windows//file",
+         "s390x_linux": "@runfiles_stub_s390x_linux//file",
+         "x86_64_linux": "@runfiles_stub_x86_64_linux//file",
+         "x86_64_macos": "@runfiles_stub_x86_64_macos//file",
+diff --git a/launcher/private/toolchains.bzl b/launcher/private/toolchains.bzl
+--- a/launcher/private/toolchains.bzl
++++ b/launcher/private/toolchains.bzl
+@@ -22,14 +22,14 @@
+     attrs = {"src": attr.label(mandatory = True)},
+ )
+ 
+-# The platforms toolchains are registered for. Windows/aarch64 ships for
+-# standalone use but has no auto-registered Bazel toolchain (see README
+-# "Supported platforms").
++# The platforms toolchains are registered for. A platform missing from the
++# templates or finalizers dict of a stub source is skipped for that source.
+ #
+ # (name, cpu, os)
+ PLATFORMS = [
+     ("aarch64_linux", "aarch64", "linux"),
+     ("aarch64_macos", "aarch64", "macos"),
++    ("aarch64_windows", "aarch64", "windows"),
+     ("s390x_linux", "s390x", "linux"),
+     ("x86_64_linux", "x86_64", "linux"),
+     ("x86_64_macos", "x86_64", "macos"),
+@@ -45,9 +45,9 @@
+             `//launcher/private:stub_source_<name>` config_setting via
+             `target_settings`, so exactly one source's toolchains resolve for a
+             given value of the `//launcher/private:stub_source` flag.
+-        templates: dict mapping each platform name in `PLATFORMS` to the template
++        templates: dict mapping platform names in `PLATFORMS` to the template
+             (runfiles-stub) label for that platform.
+-        finalizers: dict mapping each platform name in `PLATFORMS` to the finalizer
++        finalizers: dict mapping platform names in `PLATFORMS` to the finalizer
+             (finalize-stub) label for that platform.
+     """
+     if name not in ("prebuilt", "source_built"):
+@@ -56,6 +56,9 @@
+     target_settings = ["//launcher/private:stub_source_" + name]
+ 
+     for (platform, cpu, os) in PLATFORMS:
++        if platform not in templates or platform not in finalizers:
++            continue
++
+         constraints = [
+             "@platforms//cpu:" + cpu,
+             "@platforms//os:" + os,

@@ -1,4 +1,4 @@
-load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("@aspect_rules_js//js:defs.bzl", "js_test")
 load("//tools/electron:defs.bzl", "electron_app")
 
 # No automated test starts this app, because Electron needs a desktop. To check
@@ -13,11 +13,9 @@ electron_app(
     main = "main.cjs",
 )
 
-sh_test(
+js_test(
     name = "app_dir_test",
     size = "small",
-    srcs = ["app_dir_test.sh"],
-    args = ["$(rlocationpath :fixture_dir)"],
     data = [":fixture_dir"],
-    deps = ["@rules_shell//shell/runfiles"],
+    entry_point = "app_dir_test.mjs",
 )
