@@ -677,6 +677,75 @@ def refresh_lock_files(
     return results
 
 
+# ── Bazel module lock ───────────────────────────────────────────────
+
+# A Bazel command writes MODULE.bazel.lock only for the module extensions it
+# evaluates. So no lock refresh command, finalizer or formatter touches the
+# entry of an extension that only a dependency uses, and after a re-bootstrap
+# that moved the dependency, or Bazel itself, that entry is stale. This command
+# evaluates every extension. Renovate runs the same one after an update
+# (renovate.json), and `--lockfile_mode=error` in its place is the check.
+_MODULE_LOCK_LABEL = "bazel"
+_MODULE_LOCK_CMD: list[str] = ["bazel", "mod", "deps", "--lockfile_mode=update"]
+_MODULE_LOCK_CHECK_CMD: list[str] = ["bazel", "mod", "deps", "--lockfile_mode=error"]
+
+# An extension can rewrite a file after Bazel recorded its content as an input:
+# crate_universe brings Cargo.lock in step with Cargo.toml that way. The lock
+# is then stale as written, and the next refresh, which changes no file, is the
+# one that holds. Two passes were the most seen; the third is a margin.
+_MODULE_LOCK_PASSES = 3
+
+
+def module_lock_command() -> str:
+    """Return the formatted command that refreshes ``MODULE.bazel.lock`` as a whole."""
+    return _format_cmd(_MODULE_LOCK_CMD, {})
+
+
+def _module_lock_is_whole(target_path: Path) -> bool:
+    """Whether the check that a repo's CI runs accepts ``MODULE.bazel.lock``."""
+    try:
+        result = subprocess.run(  # noqa: S603
+            _MODULE_LOCK_CHECK_CMD,
+            cwd=target_path,
+            capture_output=True,
+            timeout=600,
+            check=False,
+        )
+    except (subprocess.TimeoutExpired, FileNotFoundError, OSError):
+        return False
+    return result.returncode == 0
+
+
+def refresh_module_lock(*, target_path: Path) -> bool:
+    """Refresh ``MODULE.bazel.lock`` as a whole, until the check accepts it.
+
+    The caller runs it after every other step that runs Bazel or rewrites a
+    file. A refresh can still move an input of the lock itself (see
+    ``_MODULE_LOCK_PASSES``), so each pass is checked and a failed check starts
+    the next pass. Best-effort and non-fatal; same streaming and Ctrl-C
+    semantics as :func:`refresh_lock_files`.
+    """
+    try:
+        for attempt in range(_MODULE_LOCK_PASSES):
+            if attempt:
+                print(f"    [{_MODULE_LOCK_LABEL}] The refresh moved an input of the lock; refreshing again")
+            refreshed = _run_streaming_command(
+                label=_MODULE_LOCK_LABEL,
+                description="Bazel module lock",
+                cmd=list(_MODULE_LOCK_CMD),
+                env_extras={},
+                target_path=target_path,
+            )
+            if not refreshed:
+                return False
+            if _module_lock_is_whole(target_path):
+                return True
+    except KeyboardInterrupt:
+        _exit_on_interrupt("lock refresh step", _MODULE_LOCK_LABEL, module_lock_command(), target_path)
+    print(f"    [{_MODULE_LOCK_LABEL}] FAILED ({_format_cmd(_MODULE_LOCK_CHECK_CMD, {})} still rejects the lock)")
+    return False
+
+
 # ── Feature finalizers ──────────────────────────────────────────────
 
 # Each entry: (feature_key, description, command_args, env_extras).

@@ -181,12 +181,19 @@ bazel run //tools/js:pnpm_lock
 # Run following command after adding or removing a module extension repo in any
 # *.MODULE.bazel segment — syncs the use_repo() calls
 bazel mod tidy
+
+# Run following command last, after any command above, any *.MODULE.bazel change
+# or a Bazel bump — refreshes MODULE.bazel.lock as a whole. Each other Bazel
+# command refreshes only the entries of the module extensions it evaluates.
+bazel mod deps --lockfile_mode=update
 ```
 
 The five language commands above are the same ones the bootstrap tool runs after
 scaffolding (`_LOCK_REFRESH_COMMANDS` in `tools/bootstrap/src/bootstrap/scaffolder.py`)
 and the ones listed in README.md — keep all three in step. `bazel mod tidy` is not
-part of that set.
+part of that set. The bootstrap tool runs `bazel mod deps --lockfile_mode=update` as
+its last Bazel step (`refresh_module_lock`), and CI checks the lock with the same
+command in `--lockfile_mode=error`.
 
 Check `bazel mod tidy`'s diff before committing: it appends new repos to the *last*
 `use_repo()` call for that extension, which here can land inside a `# --- BEGIN ... ---`

@@ -127,10 +127,13 @@ jobs:
     - uses: ./.github/actions/setup_linux
     - name: Check MODULE.bazel.lock up-to-date
       # Fails when a *.MODULE.bazel bump merged without regenerating the lock,
-      # which otherwise lands in whichever branch next runs Bazel. Linux only:
-      # extension results can differ per OS, so a stale-on-macOS lock is not a
-      # signal. --nobuild keeps it to loading + analysis.
-      run: bash .github/scripts/bazel.sh build --nobuild --lockfile_mode=error //...
+      # which otherwise lands in whichever branch next runs Bazel. `mod deps`
+      # evaluates every module extension. A build evaluates only the ones its
+      # targets need, so it passes a stale entry of an extension that only a
+      # dependency uses. Linux only: extension results can differ per OS, so a
+      # stale-on-macOS lock is not a signal. Not through bazel.sh: `mod` has no
+      # remote-cache config, and it builds nothing.
+      run: bazel mod deps --lockfile_mode=error
     - name: Check pnpm-lock.yaml up-to-date
       # rules_js reads only the lock, so nothing else fails when a package.json
       # change merged without a lock refresh.
