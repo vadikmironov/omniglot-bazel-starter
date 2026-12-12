@@ -34,12 +34,6 @@ tools/setup/install_bazelisk.sh --system    # apt/.deb, prompts for sudo
 Linux only. Run `bazel version` to verify (restart your shell first if the
 installer added `~/.local/bin` to your PATH).
 
-On Windows, Bazel needs a Unix shell for the shell rules, for example the format
-commands and the lint tests. Install Git for Windows, and set the environment
-variable `BAZEL_SH` to its bash, for example
-`C:\Program Files\Git\usr\bin\bash.exe`. Without `BAZEL_SH`, Bazel can use the
-bash of WSL, which cannot run a Windows build.
-
 Downloads go through `tools/setup/download_lib.sh`, which resumes from the bytes
 already on disk instead of restarting when a transfer stops making progress.
 Behind a slow or stalling proxy, raise `DOWNLOAD_STALL_SECONDS` (default 30, the
