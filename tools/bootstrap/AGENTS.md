@@ -156,11 +156,13 @@ the feature is selected.
   Bazelisk installer) — every repo needs Bazel regardless of language/feature choice.
 - `[languages.X]` — per-language root files + tool dirs (shipped iff X selected).
 - `[features.X]` — opt-in capabilities. May declare `requires` (languages auto-promoted),
-  `directories`, `files`, `composite_files`, and `[features.X.composite_language_files]`
+  `directories`, `files`, `composite_files`, `[features.X.composite_language_files]`
   (per-language composite files gated on feature **AND** language — e.g. lint's per-language
-  gazelle generators). Current: `publish`, `lint` (both require `go`), `coverage`,
+  gazelle generators), and `[features.X.npm_packages]` (the packages of a `package.json`
+  that go with the feature). Current: `publish`, `lint` (both require `go`), `coverage`,
   `profiling` (requires `rust`+`go`+`python`), `electron` (requires `js`; owns
-  `tools/electron` and the `feature:electron` include in `MODULE.bazel`), `custom_toolchains` and `remote_cache`
+  `tools/electron`, the `feature:electron` include in `MODULE.bazel` and the `electron`
+  package of the root `package.json`), `custom_toolchains` and `remote_cache`
   (the last two take no `requires` and own no files — they gate via markers/excludes
   only; see below).
 - `[language_files]` — individual files in shared dirs, keyed by comma-tag (OR over languages).
@@ -279,7 +281,11 @@ comments, not content.
   a re-bootstrap: the repo's packages and keys stay, and a starter tool gets the higher
   plain version. The starter's own root file also has the packages of the example
   modules. `[npm_starter_packages]` lists the ones that the starter's rules need, and
-  `starter_package_json` gives a scaffold only those. `pnpm-workspace.yaml` lists the
+  `starter_package_json` gives a scaffold only those. A feature adds its own packages
+  (`[features.X.npm_packages]`, `manifest.feature_npm_packages`). On a re-bootstrap, such
+  a package gets the starter's version, also when the repo's is higher: the `electron`
+  package must have the version of the archives in `tools/electron/extensions.bzl`,
+  which a re-bootstrap replaces. `pnpm-workspace.yaml` lists the
   starter's package directories. Its user-managed region starts at the tail of that list
   and ends after `allowBuilds`, so it holds the repo's own package directories and pnpm
   settings, and a re-bootstrap can still refresh the starter's entries. The scaffolder
@@ -290,8 +296,8 @@ comments, not content.
   (`[features.lint.language_files].js`, merged like the root one, so a repo's own plugins
   stay) has ESLint and its plugins, and `tools/lint/eslint.config.mjs` (composite, for
   its `//` user-managed region) has the rules. They are not in the root `package.json`,
-  because that file cannot be gated by a feature and because typescript-eslint needs
-  TypeScript 6 under the name `typescript`. In `pnpm-workspace.yaml`, the `tools/lint`
+  because typescript-eslint needs TypeScript 6 under the name `typescript`. In
+  `pnpm-workspace.yaml`, the `tools/lint`
   package entry and the `packageExtensions` setting for the formatter of rules_lint have
   `feature:lint` markers. `lint_gen` emits an `eslint_test` for each `ts_check` target,
   whose target is a `js_library` that the ESLint aspect visits. `tools/js/tests` ships

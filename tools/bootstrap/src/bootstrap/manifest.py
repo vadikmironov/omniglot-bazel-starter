@@ -47,6 +47,10 @@ class FeatureConfig:
     # (OR over languages). Shipped only when the feature AND a matching language
     # are both selected — e.g. the lint feature's per-language gazelle generators.
     composite_language_files: dict[str, list[str]] = field(default_factory=dict)
+    # package.json path -> the packages of it that this feature owns. Their
+    # version belongs to files of the feature, so a re-bootstrap gives them the
+    # starter's version (bootstrap.npm).
+    npm_packages: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -65,8 +69,9 @@ class BootstrapManifest:
     excluded_files: list[str]
     excluded_when_feature_absent: dict[str, list[str]]
     original_name: str
-    # package.json path -> the packages of it that a scaffold gets. The other
-    # packages of the starter's file are for the example modules.
+    # package.json path -> the packages of it that each scaffold gets. The
+    # features add theirs (feature_npm_packages). The other packages of the
+    # starter's file are for the example modules.
     npm_starter_packages: dict[str, list[str]] = field(default_factory=dict)
 
 
@@ -102,6 +107,7 @@ def load_manifest(manifest_path: Path) -> BootstrapManifest:
             composite_files=value.get("composite_files", []),
             language_files=value.get("language_files", {}),
             composite_language_files=value.get("composite_language_files", {}),
+            npm_packages=value.get("npm_packages", {}),
         )
 
     return BootstrapManifest(
@@ -118,6 +124,18 @@ def load_manifest(manifest_path: Path) -> BootstrapManifest:
         excluded_when_feature_absent=data.get("exclude", {}).get("when_feature_absent", {}),
         original_name=data["substitutions"]["original_name"],
         npm_starter_packages=data.get("npm_starter_packages", {}),
+    )
+
+
+def feature_npm_packages(manifest: BootstrapManifest, rel: str, selected_features: Iterable[str]) -> list[str]:
+    """The packages of the package.json *rel* that the selected features own."""
+    return _dedupe(
+        [
+            package
+            for name in sorted(selected_features)
+            if name in manifest.features
+            for package in manifest.features[name].npm_packages.get(rel, [])
+        ]
     )
 
 

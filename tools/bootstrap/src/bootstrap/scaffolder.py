@@ -24,6 +24,7 @@ from bootstrap.manifest import (
     all_composite_files,
     compute_orphans,
     effective_excluded_files,
+    feature_npm_packages,
     infer_orphans,
     read_bootstrap_inventory,
     read_bootstrap_orphans,
@@ -152,11 +153,17 @@ def scaffold_repo(
             continue
         dst = target_path / rel
         keep = manifest.npm_starter_packages.get(rel)
+        paired = feature_npm_packages(manifest, rel, selected_features)
+        if keep is not None:
+            keep = [*keep, *paired]
         if rel in _MERGERS and dst.exists():
             # Written by the tool but not a verbatim copy, so step 5 skips it.
             content = starter_package_json((source_root / rel).read_text(), keep)
             existing = dst.read_text()
-            merged = _MERGERS[rel](content, existing, content)
+            if _MERGERS[rel] is merge_package_json:
+                merged = merge_package_json(content, existing, content, exact=paired)
+            else:
+                merged = _MERGERS[rel](content, existing, content)
             managed.add(rel)
             if merged == existing:
                 continue

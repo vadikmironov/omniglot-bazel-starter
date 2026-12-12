@@ -476,6 +476,36 @@ class TestRebootstrapJs(_ScaffoldHarness):
         self.assertEqual(set(merged["devDependencies"]), {"prettier", "typescript"})
         self.assertEqual(merged["dependencies"], {"left-pad": "1.3.0"})
 
+    def test_electron_package_gets_the_version_of_the_starter(self) -> None:
+        """The `electron` package has the version of the Electron archives,
+        which a re-bootstrap replaces. So the starter's version wins, also
+        over a higher one of the repo."""
+        starter = json.loads((self.source_root / "package.json").read_text())["devDependencies"]["electron"]
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"}, features={"electron"})
+        root = target / "package.json"
+        repo = json.loads(root.read_text())
+        self.assertEqual(set(repo["devDependencies"]), {"electron", "prettier", "typescript"})
+        self.assertEqual(repo["devDependencies"]["electron"], starter)
+
+        for repo_version in ("1.0.0", "999.0.0"):
+            repo["devDependencies"]["electron"] = repo_version
+            root.write_text(json.dumps(repo, indent=2) + "\n")
+            self._scaffold_into(target, {"js"}, features={"electron"})  # re-bootstrap
+            self.assertEqual(json.loads(root.read_text())["devDependencies"]["electron"], starter)
+
+    def test_without_the_electron_feature_the_package_is_the_repos_own(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"js"})
+        root = target / "package.json"
+        repo = json.loads(root.read_text())
+        self.assertNotIn("electron", repo["devDependencies"])
+        repo["devDependencies"]["electron"] = "1.0.0"
+        root.write_text(json.dumps(repo, indent=2) + "\n")
+
+        self._scaffold_into(target, {"js"})  # re-bootstrap
+        self.assertEqual(json.loads(root.read_text())["devDependencies"]["electron"], "1.0.0")
+
     def test_adding_js_to_a_repo_with_its_own_root_package_json_merges_it(self) -> None:
         target = self._fresh_target()
         self._scaffold_into(target, {"python"})

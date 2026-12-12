@@ -8,6 +8,7 @@ from bootstrap.manifest import (
     BootstrapManifest,
     effective_excluded_files,
     effective_languages,
+    feature_npm_packages,
     load_manifest,
     resolve_files,
     selected_language_configs,
@@ -324,6 +325,14 @@ class TestLoadManifest(unittest.TestCase):
         """A scaffold gets these packages of the root package.json and no
         other: the rest of the starter's file is for the example modules."""
         self.assertEqual(self.manifest.npm_starter_packages, {"package.json": ["prettier", "typescript"]})
+
+    def test_electron_owns_its_npm_package(self) -> None:
+        """The `electron` package has the version of the Electron archives, so
+        it goes with the feature."""
+        self.assertEqual(self.manifest.features["electron"].npm_packages, {"package.json": ["electron"]})
+        self.assertEqual(feature_npm_packages(self.manifest, "package.json", {"electron", "lint"}), ["electron"])
+        self.assertEqual(feature_npm_packages(self.manifest, "package.json", {"lint"}), [])
+        self.assertEqual(feature_npm_packages(self.manifest, "tools/lint/package.json", {"electron"}), [])
 
     def test_original_name(self) -> None:
         self.assertEqual(self.manifest.original_name, "omniglot-bazel-starter")

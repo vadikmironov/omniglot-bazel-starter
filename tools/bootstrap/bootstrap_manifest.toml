@@ -74,7 +74,8 @@ directories = ["tools/js"]
 # npm packages of the starter
 #
 # The packages of a package.json that the rules of the starter need. A scaffold
-# gets only these: the other packages of the starter's file are for the example
+# gets only these and the packages of its features (`npm_packages` of a
+# feature): the other packages of the starter's file are for the example
 # modules, which never ship. In a repo, each other package is the repo's own,
 # and a re-bootstrap keeps it. For a package.json that is not in this table,
 # all its packages are the starter's.
@@ -186,9 +187,14 @@ label = "Electron desktop apps (electron_app rule, Electron archives)"
 requires = ["js"]
 directories = ["tools/electron"]
 # The include of the archive segment in MODULE.bazel has a feature:electron
-# marker. The `electron` npm package, which supplies the type declarations,
-# belongs in the package.json of the app, so the root package.json does not
-# change with this feature.
+# marker.
+
+# The `electron` npm package supplies the type declarations for the archives in
+# tools/electron/extensions.bzl, so the two must have the same version. A
+# re-bootstrap replaces the archives with the starter's. Thus it also gives the
+# package the starter's version, also when the repo has a higher one.
+[features.electron.npm_packages]
+"package.json" = ["electron"]
 
 [features.remote_cache]
 label = "Remote build cache (BuildBuddy)"
