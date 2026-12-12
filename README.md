@@ -140,7 +140,7 @@ The npm packages are in the root [`package.json`](package.json): the tools of th
 
 The `electron_app` rule in [`tools/electron/defs.bzl`](tools/electron/defs.bzl) puts bundles into the directory of an [Electron](https://www.electronjs.org/) app and adds the targets that start it. The Electron program comes from the release archives in [`extensions.bzl`](tools/electron/extensions.bzl), one for each platform, and Bazel downloads only the archive that a build uses. [`modules/js_electron_app`](modules/js_electron_app/README.md) is an app with a React page. The page uses a function from `modules/js_lib`.
 
-The rule supports Linux, macOS and WSL. In WSL, the target `<name>_windows` starts the app in the Windows Electron. Bazel on Windows skips the targets of the rule. Renovate updates the archives in a pull request of their own: merge it together with the update of the `electron` npm package.
+The rule supports Linux, macOS and Windows. In WSL, the target `<name>_windows` starts the app in the Windows Electron. Renovate updates the archives in a pull request of their own: merge it together with the update of the `electron` npm package.
 
 ## Developer Setup
 
@@ -161,6 +161,12 @@ tools/setup/install_bazelisk.sh --system
 ```
 
 The installer script is Linux-only; on macOS use `brew install bazelisk`, on Windows `choco install bazelisk` (or `npm install -g @bazel/bazelisk` on any platform). Run `bazel version` to verify (restart your shell first if the installer added `~/.local/bin` to your PATH). Pin a specific launcher version with `BAZELISK_VERSION=v1.25.0`.
+
+#### A Unix shell on Windows
+
+On Windows, Bazel needs a Unix shell for the shell rules and the JavaScript rules. Install [Git for Windows](https://gitforwindows.org/), and set the environment variable `BAZEL_SH` to its bash, for example `C:\Program Files\Git\usr\bin\bash.exe`.
+
+Without `BAZEL_SH`, Bazel uses the first `bash.exe` on the `PATH`. On a machine with WSL, that is the bash of WSL, which cannot run a Windows build: the build stops with `/bin/bash: ... No such file or directory`.
 
 #### Downloads behind a stalling proxy
 

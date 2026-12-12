@@ -80,8 +80,8 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             system. `bazel build //...` leaves this target out.
         <name>_dir: The app directory.
 
-    Bazel on Windows skips the three targets, because the rule has no support
-    for that host. On a Windows machine, do the build in WSL.
+    On Windows, the targets need the Unix shell that Bazel uses for shell
+    rules. README.md tells you how to set it.
 
     Args:
         name: Name of the target that starts the app.
@@ -94,11 +94,6 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             data of the app from it. The default is `name`.
         **kwargs: Passed to every target, for example `visibility`.
     """
-    kwargs["target_compatible_with"] = kwargs.pop("target_compatible_with", []) + select({
-        "@platforms//os:windows": ["@platforms//:incompatible"],
-        "//conditions:default": [],
-    })
-
     app_dir = name + "_dir"
     _electron_app_dir(
         name = app_dir,

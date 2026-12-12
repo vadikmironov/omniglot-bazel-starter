@@ -19,7 +19,8 @@ concurrency:
 # hermetic Clang and hermetic GCC toolchains on Linux and hermetic Clang on macOS,
 # plus the lint phase (clang-tidy under Clang and GCC, GCC -fanalyzer,
 # PMD/SpotBugs/ruff/mypy, and the gazelle/publish/mint drift gates). Windows
-# builds and tests //modules/... with the MSVC toolchain — see build-windows.
+# builds and tests //modules/... and the JavaScript tools with the MSVC toolchain
+# — see build-windows.
 #
 # Tiers
 # -----
@@ -223,21 +224,22 @@ jobs:
             name: macOS ARM64, hermetic Clang
             os: macos-latest
             setup: macos
-          # Same scoping as tier 1, and for the same reasons: //tools/... needs
-          # the hermetic LLVM, which has no Windows build, and the profiling
-          # workloads need gperftools and memray, which are Linux/macOS only.
+          # Same scoping as tier 1, and for the same reasons: the rest of
+          # //tools/... needs the hermetic LLVM, which has no Windows build,
+          # and the profiling workloads need gperftools and memray, which are
+          # Linux/macOS only.
           - platform: windows
             name: Windows x64
             os: windows-latest
             setup: windows
-            targets: //modules/...
+            targets: //modules/... //tools/electron/... //tools/js/...
             exclude_tags: profiling-cpu,profiling-mem
             startup_opts: --output_base=C:/bazel_build
           - platform: windows-arm64
             name: Windows ARM64
             os: windows-11-arm
             setup: windows
-            targets: //modules/...
+            targets: //modules/... //tools/electron/... //tools/js/...
             exclude_tags: profiling-cpu,profiling-mem
             startup_opts: --output_base=C:/bazel_build
 
@@ -380,7 +382,8 @@ jobs:
   # Windows leg: build + test the language modules on the auto-configured MSVC
   # toolchain (.bazelrc build:windows).
   #
-  # Scoped to //modules/... because //tools/... resolves clang-tidy,
+  # Scoped to //modules/... and the JavaScript tools (//tools/electron/...,
+  # //tools/js/...), because the rest of //tools/... resolves clang-tidy,
   # clang-format and llvm-symbolizer from the hermetic LLVM, which has no
   # Windows build (bazel-contrib/toolchains_llvm#4). Profiling workloads are
   # excluded by tag: gperftools and memray are Linux/macOS only.
@@ -404,7 +407,7 @@ jobs:
       with:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-        targets: //modules/...
+        targets: //modules/... //tools/electron/... //tools/js/...
         exclude_tags: profiling-cpu,profiling-mem
 
   # Windows on arm64, same scope and same reasons as the x64 job above. The
@@ -429,5 +432,5 @@ jobs:
       with:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-        targets: //modules/...
+        targets: //modules/... //tools/electron/... //tools/js/...
         exclude_tags: profiling-cpu,profiling-mem

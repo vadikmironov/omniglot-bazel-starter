@@ -37,6 +37,22 @@ config_setting(
     ],
 )
 
+config_setting(
+    name = "windows_x64",
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:x86_64",
+    ],
+)
+
+config_setting(
+    name = "windows_arm64",
+    constraint_values = [
+        "@platforms//os:windows",
+        "@platforms//cpu:arm64",
+    ],
+)
+
 # The tag `manual` on the two aliases prevents the download of an archive that
 # no app uses when Bazel builds `//...`.
 alias(
@@ -47,6 +63,8 @@ alias(
             ":linux_x64": "@electron_linux_x64//:dist",
             ":macos_arm64": "@electron_darwin_arm64//:dist",
             ":macos_x64": "@electron_darwin_x64//:dist",
+            ":windows_arm64": "@electron_win32_arm64//:dist",
+            ":windows_x64": "@electron_win32_x64//:dist",
         },
         no_match_error = "There is no Electron archive for this platform. The archives are in //tools/electron:extensions.bzl.",
     ),

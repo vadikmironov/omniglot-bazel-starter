@@ -34,6 +34,11 @@ tools/setup/install_bazelisk.sh --system    # apt/.deb, prompts for sudo
 Linux only. Run `bazel version` to verify (restart your shell first if the
 installer added `~/.local/bin` to your PATH).
 
+On Windows, Bazel also needs a Unix shell. Install Git for Windows, and set the
+environment variable `BAZEL_SH` to its bash, for example
+`C:\Program Files\Git\usr\bin\bash.exe`. Without `BAZEL_SH`, Bazel can use the
+bash of WSL, which cannot run a Windows build.
+
 Downloads go through `tools/setup/download_lib.sh`, which resumes from the bytes
 already on disk instead of restarting when a transfer stops making progress.
 Behind a slow or stalling proxy, raise `DOWNLOAD_STALL_SECONDS` (default 30, the
@@ -282,7 +287,7 @@ your own there: a re-bootstrap merges that file too.
 of an Electron app and adds the targets that start it:
 
 ```bash
-bazel run //path/to:app                    # Linux and macOS
+bazel run //path/to:app                    # Linux, macOS and Windows
 bazel run //path/to:app_windows            # WSL: the Windows Electron
 ```
 
@@ -290,7 +295,7 @@ bazel run //path/to:app_windows            # WSL: the Windows Electron
 archives in `tools/electron/extensions.bzl`. The `electron` npm package
 supplies only the type declarations: add it to the root `package.json`, in the
 same version. Renovate then opens a pull request for each: merge the two
-together. Bazel on Windows skips the targets of the rule.
+together.
 # --- END feature:electron ---
 # --- BEGIN lang:python ---
 

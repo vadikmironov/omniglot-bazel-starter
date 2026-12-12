@@ -20,8 +20,9 @@ PR `ci-full-matrix` to run tiers 0 to 2 on it.
 
 ## Platform scope
 
-Linux and macOS build and test `//...`. Windows is scoped to `//modules/...`:
-everything under `//tools/...` resolves clang-tidy, clang-format and
+Linux and macOS build and test `//...`. Windows is scoped to `//modules/...` and
+the JavaScript tools (`//tools/electron/...`, `//tools/js/...`): the rest of
+`//tools/...` resolves clang-tidy, clang-format and
 llvm-symbolizer from the hermetic LLVM, which has no Windows build
 ([toolchains_llvm#4](https://github.com/bazel-contrib/toolchains_llvm/issues/4)),
 so C++/Java lint and format are Linux/macOS only.
