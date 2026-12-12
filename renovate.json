@@ -14,6 +14,20 @@
   "pre-commit": {
     "enabled": true
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The LLVM release of the hermetic toolchain: the default entry of llvm_versions, which Linux uses, or a lone llvm_version. No built-in manager reads it. The darwin-aarch64 entry is not matched and moves by hand, because LLVM does not publish a macOS build of every release. A release candidate has a tag that extractVersion does not match.",
+      "managerFilePatterns": ["/^tools/cpp/llvm_segment\\.MODULE\\.bazel$/"],
+      "matchStrings": [
+        "llvm_versions = \\{\\s*\"\": \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "llvm_version = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "llvm/llvm-project",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^llvmorg-(?<version>\\d+\\.\\d+\\.\\d+)$"
+    }
+  ],
   "packageRules": [
     {
       "description": "tools/python/pyproject.toml declares unpinned names, so every Python update is a uv.lock refresh: lock-file maintenance (manager level above; a packageRule copy would never fire) runs `uv lock` for the whole set in one PR.",
@@ -21,8 +35,8 @@
       "groupName": "python requirements"
     },
     {
-      "description": "Any MODULE segment or Cargo.lock change moves MODULE.bazel.lock, and so does a Bazel bump in .bazelversion, which changes the .bzl digests of module extensions, so refresh it before the commit and the freshness gate passes. Renovate's own `bazel mod deps` step only fires when the lock sits next to the bumped file, which is never the case for the tools/*/*.MODULE.bazel segments.",
-      "matchManagers": ["bazel-module", "bazelisk", "cargo"],
+      "description": "Any MODULE segment or Cargo.lock change moves MODULE.bazel.lock, and so does a Bazel bump in .bazelversion, which changes the .bzl digests of module extensions, so refresh it before the commit and the freshness gate passes. Renovate's own `bazel mod deps` step only fires when the lock sits next to the bumped file, which is never the case for the tools/*/*.MODULE.bazel segments. custom.regex is the LLVM release in one of those segments (customManagers above).",
+      "matchManagers": ["bazel-module", "bazelisk", "cargo", "custom.regex"],
       "postUpgradeTasks": {
         "commands": ["bazel mod deps --lockfile_mode=update"],
         "executionMode": "branch",
@@ -154,6 +168,16 @@
       "matchManagers": ["pre-commit"],
       "matchPackageNames": ["/ruff-pre-commit/", "/mirrors-clang-format/"],
       "enabled": false
+    },
+    {
+      "description": "An LLVM release needs three things that Renovate cannot do, so its pull request says them. toolchains_llvm ships the list of the archives of each release, and a release that is not in the list fails the fetch of the toolchain. The macOS entry of llvm_versions and the clang-format hook follow the Linux entry by hand (the rule above).",
+      "matchManagers": ["custom.regex"],
+      "matchPackageNames": ["llvm/llvm-project"],
+      "commitMessageTopic": "LLVM",
+      "prBodyNotes": [
+        "**The builds fail with `No matching config could be found for version` until toolchains_llvm lists this release.** Merge the Bazel module update that brings it first, then rebase this pull request.",
+        "**Two pins follow this one by hand, in this pull request.** The `darwin-aarch64` entry of `llvm_versions`, only if LLVM published a macOS build of this release. The clang-format `rev` in `.pre-commit-config.yaml`: the newest that the mirror has, after a check that it formats the repo the same."
+      ]
     }
   ]
 }
