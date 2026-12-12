@@ -10,7 +10,11 @@ bazel_dep(name = "rules_go", version = "0.65.0")
 
 # Gazelle is used to generate BUILD files and manage Go dependencies.
 # Documentation: https://github.com/bazel-contrib/bazel-gazelle
-bazel_dep(name = "gazelle", version = "0.55.0")
+# Held at 0.54.0 (see renovate.json): 0.55.0's go_deps resolves
+# golang.org/x/tools v0.53.0, and nogo in rules_go 0.65.0 does not build with it.
+# Fixed upstream, not yet released:
+# https://github.com/bazel-contrib/rules_go/commit/e5a457da84
+bazel_dep(name = "gazelle", version = "0.54.0")
 
 # All go sdk versions are available via dl here:
 # https://go.dev/dl/
