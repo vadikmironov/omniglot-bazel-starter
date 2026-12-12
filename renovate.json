@@ -64,12 +64,22 @@
       }
     },
     {
-      "description": "The `electron` package supplies the type declarations for the Electron archives in tools/electron/electron_segment.MODULE.bazel. Renovate does not update the archives, so this update stays out of the npm group and needs a hand edit in its pull request.",
+      "description": "The `electron` package supplies only the type declarations for the Electron archives in tools/electron/extensions.bzl, so it stays out of the npm group and pairs with the archives' update (next rule).",
       "matchManagers": ["npm"],
       "matchPackageNames": ["electron"],
       "groupName": null,
       "prBodyNotes": [
-        "**Hand edit necessary**: change the Electron archives in `tools/electron/electron_segment.MODULE.bazel` to this version in this pull request. The steps are in that file."
+        "**Merge together with the Electron archives update**: this package supplies only the type declarations for the archives in `tools/electron/extensions.bzl`."
+      ]
+    },
+    {
+      "description": "Renovate's bazel manager updates the URLs and hashes of the Electron archives in tools/electron/extensions.bzl; its artifact step computes the hashes. Renovate decides skipArtifactsUpdate per branch, so in a branch shared with the `electron` npm update its own pnpm would also write pnpm-lock.yaml. The archives therefore get their own branch.",
+      "matchManagers": ["bazel"],
+      "matchPackageNames": ["electron/electron"],
+      "groupName": "electron archives",
+      "minimumReleaseAge": "7 days",
+      "prBodyNotes": [
+        "**Merge together with the `electron` npm update**: that package supplies only the type declarations for these archives."
       ]
     },
     {
