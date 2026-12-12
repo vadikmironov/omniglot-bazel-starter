@@ -64,12 +64,22 @@
       }
     },
     {
-      "description": "The `electron` package supplies the type declarations for the Electron archives in tools/electron/electron_segment.MODULE.bazel. Renovate does not update the archives, so this update stays out of the npm group and needs a hand edit in its pull request.",
+      "description": "The `electron` package supplies only the type declarations for the Electron archives in tools/electron/extensions.bzl, so it stays out of the npm group and pairs with the archives' update (next rule).",
       "matchManagers": ["npm"],
       "matchPackageNames": ["electron"],
       "groupName": null,
       "prBodyNotes": [
-        "**Hand edit necessary**: change the Electron archives in `tools/electron/electron_segment.MODULE.bazel` to this version in this pull request. The steps are in that file."
+        "**Merge together with the Electron archives update**: this package supplies only the type declarations for the archives in `tools/electron/extensions.bzl`."
+      ]
+    },
+    {
+      "description": "Renovate's bazel manager updates the URLs and hashes of the Electron archives in tools/electron/extensions.bzl; its artifact step computes the hashes. Renovate decides skipArtifactsUpdate per branch, so in a branch shared with the `electron` npm update its own pnpm would also write pnpm-lock.yaml. The archives therefore get their own branch.",
+      "matchManagers": ["bazel"],
+      "matchPackageNames": ["electron/electron"],
+      "groupName": "electron archives",
+      "minimumReleaseAge": "7 days",
+      "prBodyNotes": [
+        "**Merge together with the `electron` npm update**: that package supplies only the type declarations for these archives."
       ]
     },
     {
@@ -111,6 +121,12 @@
       "matchManagers": ["bazel-module"],
       "matchPackageNames": ["rules_cc"],
       "allowedVersions": "<0.2.30"
+    },
+    {
+      "description": "gazelle stays below 0.55.0, whose go_deps resolves the whole Go module graph and so picks golang.org/x/tools v0.53.0. nogo in rules_go 0.65.0 does not build with it (\"not enough arguments in call to facts.NewDecoder\"). Lift once a rules_go release has the fix; 0.55.0 also moves gazelle to its v2 interfaces, so check the gazelle extensions under tools/ then.",
+      "matchManagers": ["bazel-module"],
+      "matchPackageNames": ["gazelle"],
+      "allowedVersions": "<0.55.0"
     },
     {
       "description": "Distroless images are digest pins on floating tags rebuilt continuously upstream — no versioned releases exist to render a changelog from. Link the source and say so in the PR body instead. Grouped because the digests refresh together and land in one MODULE.bazel.lock refresh.",

@@ -287,9 +287,10 @@ bazel run //path/to:app_windows            # WSL: the Windows Electron
 ```
 
 `tools/electron/tests` has a small app. The Electron program comes from the
-archives in `tools/electron/electron_segment.MODULE.bazel`. That file has the
-steps for a new Electron version. The `electron` npm package supplies only the
-type declarations: add it to the root `package.json`, in the same version. Bazel on Windows skips the targets of the rule.
+archives in `tools/electron/extensions.bzl`. The `electron` npm package
+supplies only the type declarations: add it to the root `package.json`, in the
+same version. Renovate then opens a pull request for each: merge the two
+together. Bazel on Windows skips the targets of the rule.
 # --- END feature:electron ---
 # --- BEGIN lang:python ---
 

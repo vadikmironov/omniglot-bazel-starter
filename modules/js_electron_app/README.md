@@ -29,5 +29,5 @@ relative path, as [`page/app.tsx`](page/app.tsx) does.
 
 The `electron` package in the root [`package.json`](../../package.json) supplies only the type
 declarations. The Electron program comes from the archives in
-[`electron_segment.MODULE.bazel`](../../tools/electron/electron_segment.MODULE.bazel).
-Keep the two versions the same.
+[`extensions.bzl`](../../tools/electron/extensions.bzl). Renovate opens a pull
+request for each: merge the two together.

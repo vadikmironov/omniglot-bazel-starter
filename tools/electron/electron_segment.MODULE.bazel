@@ -1,50 +1,12 @@
-# Renovate does not update these archives. To change the Electron version:
-# 1. Replace the version in each URL.
-# 2. Replace each hash with the hash from the file SHASUMS256.txt of the
-#    release: https://github.com/electron/electron/releases
-# 3. Set the `electron` package in package.json to the same version, or to the
-#    newest version before it that pnpm accepts. That package supplies only
-#    the type declarations.
-http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
-
-http_archive(
-    name = "electron_linux_x64",
-    build_file = "//tools/electron:electron.BUILD.bazel",
-    sha256 = "36b44cd0c3d355ee74557bea2353e4539f96e1a09733a52a052bd093134a6142",
-    urls = ["https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-linux-x64.zip"],
-)
-
-http_archive(
-    name = "electron_linux_arm64",
-    build_file = "//tools/electron:electron.BUILD.bazel",
-    sha256 = "f2bd21b4167dbf0d27968347127afa6703161fdb513b1f3c61da5de9289cac0a",
-    urls = ["https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-linux-arm64.zip"],
-)
-
-http_archive(
-    name = "electron_darwin_x64",
-    build_file = "//tools/electron:electron.BUILD.bazel",
-    sha256 = "9ce4b0e25ce95e743b2d8f04ebfbfd76027060ff8b47829de22334fbdbdd4cc4",
-    urls = ["https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-darwin-x64.zip"],
-)
-
-http_archive(
-    name = "electron_darwin_arm64",
-    build_file = "//tools/electron:electron.BUILD.bazel",
-    sha256 = "00d345b061064de7e6e2c02bec7ffa1adb7ef488fe4b673bd8ad3e059a182245",
-    urls = ["https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-darwin-arm64.zip"],
-)
-
-http_archive(
-    name = "electron_win32_x64",
-    build_file = "//tools/electron:electron.BUILD.bazel",
-    sha256 = "20155c8b8aa5b1f575f3757bdf21490e0bac2f19a65a26ce9ba99bcf9f2c69bd",
-    urls = ["https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-x64.zip"],
-)
-
-http_archive(
-    name = "electron_win32_arm64",
-    build_file = "//tools/electron:electron.BUILD.bazel",
-    sha256 = "5b00f9a9fb4dff9ce448b7ff33eae14af9318b3207f7a66170254cd541becd48",
-    urls = ["https://github.com/electron/electron/releases/download/v45.5.0/electron-v45.5.0-win32-arm64.zip"],
+# The Electron release archives, one for each platform. Bazel downloads only
+# the archive that a build uses. The URLs and hashes are in extensions.bzl.
+electron = use_extension("//tools/electron:extensions.bzl", "electron")
+use_repo(
+    electron,
+    "electron_darwin_arm64",
+    "electron_darwin_x64",
+    "electron_linux_arm64",
+    "electron_linux_x64",
+    "electron_win32_arm64",
+    "electron_win32_x64",
 )
