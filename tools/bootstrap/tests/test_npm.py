@@ -79,6 +79,15 @@ class TestMergePackageJson(unittest.TestCase):
         merged = _merge({"devDependencies": {"prettier": "3.11.0", "typescript": "6.9.9"}})
         self.assertEqual(merged["devDependencies"], {"prettier": "3.11.0", "typescript": "7.0.2"})
 
+    def test_an_exact_package_gets_the_starters_version(self) -> None:
+        starter = starter_package_json(STARTER, [*TOOLS, "react"])
+        for repo_version in ("19.0.0", "19.9.9"):
+            repo = {"dependencies": {"react": repo_version}, "devDependencies": {"prettier": "3.11.0"}}
+            merged = json.loads(merge_package_json(starter, json.dumps(repo), starter, exact=["react"]))
+            self.assertEqual(merged["dependencies"], {"react": "19.3.1"})
+            # The other packages keep the rule of the higher version.
+            self.assertEqual(merged["devDependencies"]["prettier"], "3.11.0")
+
     def test_a_release_outranks_its_prerelease(self) -> None:
         merged = _merge({"devDependencies": {"prettier": "3.10.1-beta.2", "typescript": "7.0.3-rc.1"}})
         self.assertEqual(merged["devDependencies"], {"prettier": "3.10.1", "typescript": "7.0.3-rc.1"})

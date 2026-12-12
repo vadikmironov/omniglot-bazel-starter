@@ -839,9 +839,9 @@ class TestIntegration(unittest.TestCase):
                 self.assertTrue(results.get("js"), "pnpm lock refresh failed")
                 lock = (workspace / "pnpm-lock.yaml").read_text()
                 self.assertIn("'@types/node':", lock, "the lock has no entry for the new package")
-                # The seed lock of the starter has the packages of its example
-                # modules, which the root package.json of a scaffold lacks.
-                self.assertNotIn("electron@", lock, "the lock still has a package of the example modules")
+                # The seed lock of the starter has the `electron` package, which
+                # the root package.json of a scaffold has only with the feature.
+                self.assertEqual("electron@" in lock, "electron" in features, "the `electron` package in the lock")
                 _log(f"[{name}] pnpm lock OK ({time.monotonic() - t0:.1f}s)")
 
             _log(f"[{name}] build …")

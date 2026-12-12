@@ -290,10 +290,10 @@ bazel run //path/to:app_windows            # WSL: the Windows Electron
 ```
 
 `tools/electron/tests` has a small app. The Electron program comes from the
-archives in `tools/electron/extensions.bzl`. The `electron` npm package
-supplies only the type declarations: add it to the root `package.json`, in the
-same version. Renovate then opens a pull request for each: merge the two
-together.
+archives in `tools/electron/extensions.bzl`. The `electron` npm package in the
+root `package.json` supplies only the type declarations, and must have the same
+version. Renovate opens a pull request for each: merge the two together. A
+re-bootstrap gives the two the version of the starter.
 # --- END feature:electron ---
 # --- BEGIN lang:python ---
 
