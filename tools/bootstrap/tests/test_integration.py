@@ -38,7 +38,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from bootstrap.manifest import BootstrapManifest, effective_languages, load_manifest, resolve_files
-from bootstrap.scaffolder import refresh_lock_files, scaffold_repo
+from bootstrap.scaffolder import refresh_lock_files, refresh_module_lock, scaffold_repo
 
 REPO_NAME = "test_repo"
 
@@ -754,6 +754,15 @@ class TestIntegration(unittest.TestCase):
             f"bazel test failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
         )
 
+    def _assert_module_lock_is_whole(self, workspace: Path) -> None:
+        """The check a repo's CI runs: no module extension has a stale or missing entry."""
+        result = _bazel(workspace, "mod", "deps", "--lockfile_mode=error")
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"MODULE.bazel.lock is not whole:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
+        )
+
     def _assert_lint_negative(self, selected: set[str]) -> None:
         """Verify the scaffolded lint feature catches deliberately bad code.
 
@@ -845,6 +854,14 @@ class TestIntegration(unittest.TestCase):
             shipped = [_SHIPPED_TESTS[key] for key in sorted(selected | features) if key in _SHIPPED_TESTS]
             self._assert_bazel_test(workspace, *shipped)
             _log(f"[{name}] test OK ({time.monotonic() - t0:.1f}s)")
+
+            # The bootstrap's last Bazel step. The build and the tests above
+            # wrote the lock only for the module extensions they evaluated.
+            _log(f"[{name}] module lock …")
+            t0 = time.monotonic()
+            self.assertTrue(refresh_module_lock(target_path=workspace), "module lock refresh failed")
+            self._assert_module_lock_is_whole(workspace)
+            _log(f"[{name}] module lock OK ({time.monotonic() - t0:.1f}s)")
 
         # 2. A lint-enabled scaffold must catch bad code — but only run this for
         # single-language subsets. Each linter is exercised once on a small

@@ -77,6 +77,8 @@ the `use_repo()` calls.
 # --- BEGIN lang:python,java,rust,go,js ---
 After editing a language's dependency manifest, refresh its lockfile too.
 # --- END lang:python,java,rust,go,js ---
+After any of these commands, refresh `MODULE.bazel.lock` as a whole. Each of them
+refreshes only the entries of the module extensions that it evaluates.
 
 ```bash
 bazel mod tidy                                                        # Bazel  — use_repo() calls in the MODULE segments
@@ -95,6 +97,7 @@ bazel run @rules_go//go -- mod tidy                                   # Go     �
 # --- BEGIN lang:js ---
 bazel run //tools/js:pnpm_lock                                        # JS/TS  — package.json files
 # --- END lang:js ---
+bazel mod deps --lockfile_mode=update                                 # Bazel  — MODULE.bazel.lock as a whole, after any command above
 ```
 
 # --- BEGIN feature:custom_toolchains lang:cpp,python,java,go ---

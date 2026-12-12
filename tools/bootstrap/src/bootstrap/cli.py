@@ -31,6 +31,7 @@ from bootstrap.scaffolder import (
     prune_orphans,
     prune_paths,
     refresh_lock_files,
+    refresh_module_lock,
     run_feature_finalizers,
     run_feature_removers,
     run_formatters,
@@ -233,10 +234,11 @@ def run(argv: list[str] | None = None) -> None:
 
     # ── Lock file refresh ─────────────────────────────────────────────
     print()
-    if questionary.confirm(
+    refresh_locks = questionary.confirm(
         "Refresh dependency lock files? (recommended, requires network + Bazel)",
         default=True,
-    ).ask():
+    ).ask()
+    if refresh_locks:
         print()
         print("  Refreshing lock files...")
         results = refresh_lock_files(
@@ -268,6 +270,16 @@ def run(argv: list[str] | None = None) -> None:
     print()
     print("  Formatting generated files...")
     format_results = run_formatters(target_path=target_path)
+
+    # ── Bazel module lock ─────────────────────────────────────────────
+    # The last step that runs Bazel. Each step above wrote the lock only for
+    # the module extensions it evaluated; this one evaluates them all.
+    if refresh_locks:
+        print()
+        print("  Refreshing the Bazel module lock...")
+        if not refresh_module_lock(target_path=target_path):
+            print()
+            print("  Warning: MODULE.bazel.lock is not refreshed as a whole.")
 
     # ── File inventory ────────────────────────────────────────────────
     # The lock refresh, finalizers and formatters above rewrite managed files,

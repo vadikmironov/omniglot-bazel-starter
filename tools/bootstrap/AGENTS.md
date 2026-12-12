@@ -10,6 +10,16 @@ repo name, languages, optional features, and code dir; then copies a *filtered*
 subset of this repo into the target, rewrites the module name, `git init`s, and
 (optionally) refreshes lock files and runs per-feature finalizers.
 
+The last step that runs Bazel is `refresh_module_lock`
+(`bazel mod deps --lockfile_mode=update`). A Bazel command writes `MODULE.bazel.lock`
+only for the module extensions that it evaluates, and this one evaluates them all.
+Put each new step that runs Bazel before it.
+
+A refresh can make the lock stale as it writes it: crate_universe rewrites
+`Cargo.lock` after Bazel recorded the file as an input. So `refresh_module_lock`
+checks each refresh with `--lockfile_mode=error`, and refreshes again if the
+check fails.
+
 ## Files
 
 - `bootstrap_manifest.toml` — single source of truth for what ships where.
