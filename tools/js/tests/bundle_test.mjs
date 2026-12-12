@@ -26,9 +26,13 @@ assert.ok(
   "the browser bundle does not contain the fixture component",
 );
 
-const { value } = require("./undeclared_bundle/entry.cjs");
-assert.equal(
-  value,
-  "declared",
-  "the bundle contains a file that is not an input",
-);
+// Bazel has no sandbox on Windows, so esbuild can read each file of the
+// output tree there.
+if (process.platform !== "win32") {
+  const { value } = require("./undeclared_bundle/entry.cjs");
+  assert.equal(
+    value,
+    "declared",
+    "the bundle contains a file that is not an input",
+  );
+}

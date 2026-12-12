@@ -484,6 +484,7 @@ _TEXT_EXTENSIONS = {
     ".cjs",
     ".clang-format",
     ".clang-tidy",
+    ".cmd",
     ".css",
     ".gitignore",
     # Go cross-package imports embed the module path — substitute or strict-deps breaks.

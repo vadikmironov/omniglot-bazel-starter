@@ -7,7 +7,9 @@ const { node } = process.versions;
 console.log(`Node.js ${node} at ${nodeBinary}`);
 
 assert.match(node, /^\d+\.\d+\.\d+$/, "unexpected Node.js version string");
+// Without a runfiles tree (the default on Windows), the path is in the
+// directory of the external repositories.
 assert.ok(
-  nodeBinary.includes(".runfiles"),
+  nodeBinary.includes(".runfiles") || nodeBinary.includes("/external/"),
   `Node.js does not come from the Bazel toolchain: ${nodeBinary}`,
 );

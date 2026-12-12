@@ -6,7 +6,7 @@ Node.js. `page/` is the page that the window shows. The `electron_app` rule from
 bundles into one app directory and adds the targets that start the app.
 
 ```bash
-# Linux and macOS: start the app in the Electron for this machine
+# Linux, macOS and Windows: start the app in the Electron for this machine
 bazel run //modules/js_electron_app
 
 # WSL: start the app in the Windows Electron

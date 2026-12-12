@@ -1,6 +1,17 @@
 """Build rule for an Electron app: the app directory and the targets that start it."""
 
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory_bin_action")
+load("@bazel_lib//lib:expand_template.bzl", "expand_template")
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
+
+_COPY_TO_DIRECTORY_TOOLCHAIN = "@bazel_lib//lib:copy_to_directory_toolchain_type"
+
+def _copy_path(f):
+    """Returns the path that the copy tool gives to a file: the path in the repository of the file."""
+    path = f.short_path
+    if path.startswith("../"):
+        path = path.split("/", 2)[2]
+    return path
 
 def _electron_app_dir_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
@@ -12,44 +23,30 @@ def _electron_app_dir_impl(ctx):
         json.encode_indent({"name": ctx.attr.app_name, "main": ctx.attr.main}, indent = "  ") + "\n",
     )
 
-    args = ctx.actions.args()
-    args.add(out.path)
-    args.add(package_json)
-    args.add(ctx.attr.main)
-    inputs = [package_json]
-    for target, destination in ctx.attr.dirs.items():
-        for f in target[DefaultInfo].files.to_list():
-            args.add(f.path)
-            args.add(destination)
-            inputs.append(f)
+    files = [package_json]
 
-    ctx.actions.run_shell(
-        outputs = [out],
-        inputs = inputs,
-        arguments = [args],
-        command = """
-set -eu
-out="$1"
-main="$3"
-mkdir -p "$out"
-cp "$2" "$out/package.json"
-shift 3
-while [ $# -gt 0 ]; do
-    mkdir -p "$out/$2"
-    if [ -d "$1" ]; then
-        cp -RL "$1/." "$out/$2/"
-    else
-        cp -L "$1" "$out/$2/"
-    fi
-    shift 2
-done
-if [ ! -f "$out/$main" ]; then
-    echo "electron_app: the main program '$main' is not in the app directory" >&2
-    exit 1
-fi
-""",
-        mnemonic = "ElectronApp",
-        progress_message = "Assembling Electron app %{label}",
+    # The copy tool replaces the start of a path. The key of a directory ends
+    # with `/`, so that it does not match a file whose name starts with the
+    # name of the directory.
+    new_paths = {_copy_path(package_json): "package.json"}
+    for target, destination in ctx.attr.dirs.items():
+        prefix = "" if destination == "." else destination + "/"
+        for f in target[DefaultInfo].files.to_list():
+            files.append(f)
+            if f.is_directory:
+                new_paths[_copy_path(f) + "/"] = prefix
+            else:
+                new_paths[_copy_path(f)] = prefix + f.basename
+
+    copy_to_directory_bin_action(
+        ctx,
+        name = ctx.label.name,
+        dst = out,
+        copy_to_directory_bin = ctx.toolchains[_COPY_TO_DIRECTORY_TOOLCHAIN].copy_to_directory_info.bin,
+        files = files,
+        include_external_repositories = ["**"],
+        replace_prefixes = new_paths,
+        root_paths = [],
     )
     return [DefaultInfo(
         files = depset([out]),
@@ -66,6 +63,7 @@ _electron_app_dir = rule(
         ),
         "main": attr.string(mandatory = True),
     },
+    toolchains = [_COPY_TO_DIRECTORY_TOOLCHAIN],
 )
 
 def electron_app(name, main, dirs, app_name = None, **kwargs):
@@ -73,15 +71,14 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
 
     Targets:
         <name>: `bazel run` starts the app in the Electron for this machine.
-            Arguments after `--` go to the app.
+            Arguments after `--` go to the app. On Windows, cmd.exe starts the
+            app, and it reads the characters `&`, `|`, `<`, `>`, `^` and `%`
+            in an argument as its own syntax.
         <name>_windows: The same in the Windows Electron, for a build in WSL.
             The target copies Electron and the app to the Windows temporary
             folder, because a Windows program cannot start from the WSL file
             system. `bazel build //...` leaves this target out.
         <name>_dir: The app directory.
-
-    Bazel on Windows skips the three targets, because the rule has no support
-    for that host. On a Windows machine, do the build in WSL.
 
     Args:
         name: Name of the target that starts the app.
@@ -94,11 +91,6 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             data of the app from it. The default is `name`.
         **kwargs: Passed to every target, for example `visibility`.
     """
-    kwargs["target_compatible_with"] = kwargs.pop("target_compatible_with", []) + select({
-        "@platforms//os:windows": ["@platforms//:incompatible"],
-        "//conditions:default": [],
-    })
-
     app_dir = name + "_dir"
     _electron_app_dir(
         name = app_dir,
@@ -113,18 +105,50 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
         ("", Label("//tools/electron:dist"), []),
         ("_windows", Label("//tools/electron:dist_windows"), ["manual"]),
     ]:
-        sh_binary(
-            name = name + suffix,
-            srcs = [Label("//tools/electron:run.sh")],
-            args = [
-                "$(rlocationpath %s)" % dist,
-                "$(rlocationpath :%s)" % app_dir,
-            ],
+        launcher = name + suffix
+        runfiles_paths = [
+            "$(rlocationpath %s)" % dist,
+            "$(rlocationpath :%s)" % app_dir,
+        ]
+
+        # The launcher for Bazel on Windows. In cmd.exe, `%*` always has all
+        # the arguments, so the two paths are in the file and not in `args`.
+        expand_template(
+            name = launcher + "_cmd",
+            out = launcher + "_cmd.cmd",
             data = [
                 dist,
                 ":" + app_dir,
             ],
+            substitutions = {
+                "{{APP}}": runfiles_paths[1],
+                "{{VERSION_FILE}}": runfiles_paths[0],
+            },
+            tags = tags + ["manual"],
+            template = Label("//tools/electron:run.cmd"),
+            **kwargs,
+        )
+        native_binary(
+            name = launcher,
+            src = select({
+                "@platforms//os:windows": ":" + launcher + "_cmd.cmd",
+                "//conditions:default": Label("//tools/electron:run.sh"),
+            }),
+            out = select({
+                "@platforms//os:windows": launcher + ".cmd",
+                "//conditions:default": launcher,
+            }),
+            args = select({
+                "@platforms//os:windows": [],
+                "//conditions:default": runfiles_paths,
+            }),
+            data = [
+                dist,
+                ":" + app_dir,
+            ] + select({
+                "@platforms//os:windows": [],
+                "//conditions:default": [Label("@rules_shell//shell/runfiles")],
+            }),
             tags = tags + extra_tags,
-            deps = [Label("@rules_shell//shell/runfiles")],
             **kwargs,
         )
