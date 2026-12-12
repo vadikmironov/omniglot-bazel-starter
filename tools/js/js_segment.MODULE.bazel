@@ -9,7 +9,7 @@ bazel_dep(name = "rules_nodejs", version = "6.7.7")
 # floor keeps the patch applicable in every selection: rules_js alone selects
 # 3.7.0, which has neither the bug nor the patched lines. Drop both once the
 # fix lands upstream; see the patch header.
-bazel_dep(name = "bazel_lib", version = "3.8.0")
+bazel_dep(name = "bazel_lib", version = "3.9.0")
 single_version_override(
     module_name = "bazel_lib",
     patch_strip = 1,
