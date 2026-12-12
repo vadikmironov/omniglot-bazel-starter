@@ -153,13 +153,18 @@ composite_files = [
 #         re-bootstrap merges it (bootstrap.npm), so a repo's own plugins
 #         stay. The matching `tools/lint` entry and the `packageExtensions`
 #         setting in pnpm-workspace.yaml have feature:lint markers.
+#         eslint_exit_code.cjs, a preload script of the ESLint target in
+#         tools/lint/BUILD.
 [features.lint.language_files]
 cpp = [
     "tools/lint/patches/BUILD",
     "tools/lint/patches/aspect_rules_lint_2.9.1_gcc_builtin_headers.patch",
 ]
 rust = ["tools/lint/clippy_assert_empty.sh"]
-js = ["tools/lint/package.json"]
+js = [
+    "tools/lint/package.json",
+    "tools/lint/eslint_exit_code.cjs",
+]
 
 # Single-language gazelle generators: shipped only when the lint feature AND the
 # named language are both selected, so an omitted language's generator file is

@@ -164,9 +164,11 @@ The installer script is Linux-only; on macOS use `brew install bazelisk`, on Win
 
 #### A Unix shell on Windows
 
-On Windows, Bazel needs a Unix shell for the shell rules and the JavaScript rules. Install [Git for Windows](https://gitforwindows.org/), and set the environment variable `BAZEL_SH` to its bash, for example `C:\Program Files\Git\usr\bin\bash.exe`.
+On Windows, Bazel needs a Unix shell for the shell rules, for example the format commands and the lint tests. Install [Git for Windows](https://gitforwindows.org/), and set the environment variable `BAZEL_SH` to its bash, for example `C:\Program Files\Git\usr\bin\bash.exe`.
 
-Without `BAZEL_SH`, Bazel uses the first `bash.exe` on the `PATH`. On a machine with WSL, that is the bash of WSL, which cannot run a Windows build: the build stops with `/bin/bash: ... No such file or directory`.
+Without `BAZEL_SH`, Bazel uses the first `bash.exe` on the `PATH`. On a machine with WSL, that is the bash of WSL, which cannot run a Windows build: the command stops with `/bin/bash: ... No such file or directory`.
+
+A build, a test and a start of a JavaScript or Electron target need no shell. On Windows, `.bazelrc` selects the native launcher of `rules_js`, which that ruleset calls experimental.
 
 #### Downloads behind a stalling proxy
 

@@ -3,6 +3,7 @@
 # gazelle:lint_ignore
 
 load("@aspect_rules_js//js:defs.bzl", "js_test")
+load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 load("//tools/js:defs.bzl", "js_bundle", "ts_check")
@@ -62,11 +63,10 @@ write_file(
 
 # As an input of the bundle, this target makes sure that `value.ts` is in the
 # output tree before esbuild runs.
-genrule(
+copy_file(
     name = "undeclared_marker",
-    srcs = [":undeclared_value"],
-    outs = ["undeclared_marker.txt"],
-    cmd = "touch $@",
+    src = ":undeclared_value",
+    out = "undeclared_marker.txt",
 )
 
 js_bundle(
