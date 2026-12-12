@@ -48,7 +48,7 @@ alias(
             ":macos_arm64": "@electron_darwin_arm64//:dist",
             ":macos_x64": "@electron_darwin_x64//:dist",
         },
-        no_match_error = "There is no Electron archive for this platform. The archives are in //tools/electron:electron_segment.MODULE.bazel.",
+        no_match_error = "There is no Electron archive for this platform. The archives are in //tools/electron:extensions.bzl.",
     ),
     tags = ["manual"],
 )
