@@ -9,6 +9,9 @@ as the Go files are (bootstrap.gomod). The starter's file is the base:
   in its section.
 * A package that both files have gets the higher version when both versions
   are plain (``1.2.3``), and the starter's otherwise.
+* A package of a feature (``npm_packages`` in the manifest) gets the starter's
+  version always. Its version must be that of files which the re-bootstrap
+  replaces, for example the Electron archives.
 * A top-level key that only the repo has (``name``, ``scripts``) stays. For a
   key that both have, the starter's value is used.
 
@@ -18,7 +21,7 @@ starter had and dropped: both stay.
 The starter's root ``package.json`` also has the packages of the example
 modules, and those modules never ship. ``starter_package_json`` removes them: a
 scaffold gets only the packages that the manifest lists for the file
-(``[npm_starter_packages]``).
+(``[npm_starter_packages]``) and for the selected features.
 """
 
 import json
@@ -72,8 +75,11 @@ def starter_package_json(content: str, keep: Iterable[str] | None) -> str:
     return _dump(data)
 
 
-def merge_package_json(rendered: str, existing: str, _shippable: str) -> str:
+def merge_package_json(rendered: str, existing: str, _shippable: str, exact: Iterable[str] = ()) -> str:
     """*rendered*, the starter's file, with the repo's own entries of *existing*.
+
+    A package in *exact* gets the starter's version, also when the repo's is
+    higher.
 
     Returns *existing* unchanged when it already has all that the merge gives,
     so a re-bootstrap does not change the layout of the file. A file that is
@@ -86,6 +92,7 @@ def merge_package_json(rendered: str, existing: str, _shippable: str) -> str:
     if not isinstance(theirs, dict):
         return rendered
     ours = json.loads(rendered)
+    pinned = set(exact)
     starter = {package: spec for name in _SECTIONS for package, spec in _section(ours, name).items()}
     repo = {package: spec for name in _SECTIONS for package, spec in _section(theirs, name).items()}
 
@@ -93,7 +100,12 @@ def merge_package_json(rendered: str, existing: str, _shippable: str) -> str:
     merged.update({key: value for key, value in ours.items() if key not in _SECTIONS})
     for name in _SECTIONS:
         entries = {package: spec for package, spec in _section(theirs, name).items() if package not in starter}
-        entries.update({package: _higher(spec, repo.get(package)) for package, spec in _section(ours, name).items()})
+        entries.update(
+            {
+                package: spec if package in pinned else _higher(spec, repo.get(package))
+                for package, spec in _section(ours, name).items()
+            }
+        )
         if entries:
             merged[name] = dict(sorted(entries.items()))
         else:
