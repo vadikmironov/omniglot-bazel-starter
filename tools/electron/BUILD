@@ -2,6 +2,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "electron.BUILD.bazel",
+    "run.cmd",
     "run.sh",
 ])
 

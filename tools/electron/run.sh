@@ -1,19 +1,8 @@
-#!/bin/bash
+#!/usr/bin/env bash
 
 # The launcher of the electron_app rule (defs.bzl).
 # Arguments: the runfiles path of the `version` file of an Electron archive,
 # the runfiles path of the app directory, then the arguments for the app.
-#
-# The first line is not `env bash`: on Windows, `env` can find the bash.exe of
-# WSL, and that program cannot run this script.
-
-# On Windows, `bazel run` supplies the PATH of the terminal. That PATH can be
-# without the tools of the shell.
-windows_shell=
-if [[ "$OSTYPE" == msys || "$OSTYPE" == cygwin ]]; then
-    windows_shell=1
-    PATH="/usr/bin:$PATH"
-fi
 
 # --- begin runfiles.bash initialization v3 ---
 # Copy-pasted from the Bazel Bash runfiles library v3.
@@ -39,20 +28,10 @@ die() {
     exit 1
 }
 
-# Prints the real path of a runfile. The manifest has that path. A runfiles
-# directory has a link to the file, or only a copy of the file (Windows without
-# symlinks).
-runfile() {
-    (
-        runfiles_export_envvars
-        RUNFILES_DIR='' rlocation "$1"
-    ) 2>/dev/null || rlocation "$1" || true
-}
-
 # Only `bazel run` passes the two arguments that the target supplies.
 [[ $# -ge 2 ]] || die "start this program with 'bazel run'"
-version_file="$(runfile "$1")"
-app="$(runfile "$2")"
+version_file="$(rlocation "$1")"
+app="$(rlocation "$2")"
 [[ -f "$version_file" && -d "$app" ]] || die "start this program with 'bazel run'"
 # For example `electron_win32_x64` and `modules-my_app-my_app_dir`.
 archive_name="$(basename "$(dirname "$1")")"
@@ -61,8 +40,8 @@ app_name="${2#*/}"
 app_name="${app_name//\//-}"
 shift 2
 
-# Without a manifest, the path is a symlink to the `version` file. Electron
-# must run from the real directory of the extracted archive.
+# The runfiles contain a symlink to the `version` file. Electron must run from
+# the real directory of the extracted archive.
 while [[ -L "$version_file" ]]; do
     target="$(readlink "$version_file")"
     [[ "$target" == /* ]] || target="$(dirname "$version_file")/$target"
@@ -70,17 +49,6 @@ while [[ -L "$version_file" ]]; do
 done
 dist="$(cd -P "$(dirname "$version_file")" && pwd)"
 app="$(cd -P "$app" && pwd)"
-
-# Bazel on Windows. This block is before the others, because in the Windows
-# shell the test `-x "$dist/electron"` is also true for `electron.exe`.
-if [[ -n "$windows_shell" ]]; then
-    [[ -f "$dist/electron.exe" ]] || die "there is no Electron program in $dist"
-
-    # Without these variables, the shell changes each argument of the app that
-    # looks like a Unix path.
-    export MSYS2_ARG_CONV_EXCL='*' MSYS_NO_PATHCONV=1
-    exec "$dist/electron.exe" "$(cygpath -w "$app")" "$@"
-fi
 
 if [[ -x "$dist/Electron.app/Contents/MacOS/Electron" ]]; then
     exec "$dist/Electron.app/Contents/MacOS/Electron" "$app" "$@"
@@ -93,7 +61,7 @@ fi
 # The Windows Electron, from WSL. A Windows program cannot start from the WSL
 # file system, so copy Electron and the app to the Windows temporary folder.
 [[ -f "$dist/electron.exe" ]] || die "there is no Electron program in $dist"
-[[ -n "${WSL_DISTRO_NAME:-}" ]] || die "the Windows Electron starts only on Windows and in WSL"
+[[ -n "${WSL_DISTRO_NAME:-}" ]] || die "the Windows Electron starts only from WSL"
 cmd="$(command -v cmd.exe)" || die "cmd.exe is not on the PATH. WSL needs its Windows interop."
 
 # cmd.exe does not accept a current directory in the WSL file system.
