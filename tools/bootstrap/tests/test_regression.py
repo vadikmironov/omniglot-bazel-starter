@@ -12,8 +12,12 @@ They catch:
 
 import json
 import re
+import subprocess
+import tempfile
+import typing
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from bootstrap.manifest import (
     BootstrapManifest,
@@ -22,7 +26,13 @@ from bootstrap.manifest import (
     resolve_files,
 )
 from bootstrap.processor import filter_sections, has_user_region
-from bootstrap.scaffolder import _LOCK_REFRESH_COMMANDS, _MERGERS, _format_cmd
+from bootstrap.scaffolder import (
+    _LOCK_REFRESH_COMMANDS,
+    _MERGERS,
+    _format_cmd,
+    module_lock_command,
+    refresh_module_lock,
+)
 
 # Expected language keys — any change here is intentional.
 EXPECTED_LANGUAGES = {"python", "cpp", "rust", "java", "go", "js"}
@@ -571,6 +581,80 @@ class TestLockRefreshMatchesReadme(unittest.TestCase):
             }
             self.assertTrue(owners, f"seed {rel} belongs to no language")
             self.assertTrue(owners <= with_lock, f"seed {rel} of {sorted(owners)} has no lock refresh command")
+
+    def test_the_module_lock_command_is_the_last_one_in_every_readme(self) -> None:
+        """Every repo has a MODULE.bazel.lock, and each command before this one can move it."""
+        template = self._template()
+        selections: list[set[str]] = [set(), set(EXPECTED_LANGUAGES), *({lang} for lang in sorted(EXPECTED_LANGUAGES))]
+        for selection in selections:
+            rendered = filter_sections(template, selection, set(), filename="README.md")
+            self.assertIn(module_lock_command(), rendered, f"README of {sorted(selection)} has no module lock command")
+            last = rendered.index(module_lock_command())
+            self.assertLess(rendered.index("bazel mod tidy"), last)
+            for lang, _description, cmd, env_extras in _LOCK_REFRESH_COMMANDS:
+                if lang in selection:
+                    args = [arg.replace("{repo}", self.manifest.original_name) for arg in cmd]
+                    command = _format_cmd(args, env_extras)
+                    self.assertLess(rendered.index(command), last, f"the {lang} command comes after the module lock")
+
+
+class TestModuleLockIsRefreshedLast(unittest.TestCase):
+    """MODULE.bazel.lock is refreshed as a whole, after every other step that runs Bazel.
+
+    A Bazel command writes the lock only for the module extensions it evaluates.
+    A re-bootstrap that moved rules_rust and Bazel left two entries stale that
+    no lock refresh command, finalizer or formatter evaluates, and the repo then
+    failed `bazel mod deps --lockfile_mode=error`.
+    """
+
+    UPDATE: typing.ClassVar[list[str]] = ["bazel", "mod", "deps", "--lockfile_mode=update"]
+    CHECK: typing.ClassVar[list[str]] = ["bazel", "mod", "deps", "--lockfile_mode=error"]
+
+    def test_the_command_evaluates_every_extension(self) -> None:
+        self.assertEqual(module_lock_command(), "bazel mod deps --lockfile_mode=update")
+
+    def _refresh(self, *exit_codes: int) -> tuple[bool, list[list[str]]]:
+        """Run the refresh with Bazel answering *exit_codes* in turn; return the result and the commands."""
+        answers = [subprocess.CompletedProcess([], code) for code in exit_codes]
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("bootstrap.scaffolder.subprocess.run") as run:
+            run.side_effect = answers
+            result = refresh_module_lock(target_path=Path(tmp))
+            for call in run.call_args_list:
+                self.assertEqual(call.kwargs["cwd"], Path(tmp))
+            return result, [call.args[0] for call in run.call_args_list]
+
+    def test_it_refreshes_and_then_runs_the_check(self) -> None:
+        result, commands = self._refresh(0, 0)
+        self.assertTrue(result)
+        self.assertEqual(commands, [self.UPDATE, self.CHECK])
+
+    def test_it_refreshes_again_when_the_refresh_moved_an_input(self) -> None:
+        """crate_universe rewrites Cargo.lock after Bazel recorded it, so the first lock is stale."""
+        result, commands = self._refresh(0, 2, 0, 0)
+        self.assertTrue(result)
+        self.assertEqual(commands, [self.UPDATE, self.CHECK, self.UPDATE, self.CHECK])
+
+    def test_it_gives_up_after_three_passes(self) -> None:
+        result, commands = self._refresh(0, 2, 0, 2, 0, 2)
+        self.assertFalse(result)
+        self.assertEqual(commands, [self.UPDATE, self.CHECK] * 3)
+
+    def test_a_failed_refresh_is_not_checked(self) -> None:
+        result, commands = self._refresh(1)
+        self.assertFalse(result)
+        self.assertEqual(commands, [self.UPDATE])
+
+    def test_the_cli_runs_it_after_every_other_bazel_step(self) -> None:
+        cli = (_find_source_root() / "tools" / "bootstrap" / "src" / "bootstrap" / "cli.py").read_text()
+        calls = [
+            "refresh_lock_files(",
+            "run_feature_finalizers(",
+            "run_formatters(",
+            "refresh_module_lock(",
+            "write_bootstrap_marker(",
+        ]
+        order = [cli.index(call) for call in calls]
+        self.assertEqual(order, sorted(order), f"cli.py does not call these in this order: {calls}")
 
 
 class TestNpmStarterPackages(unittest.TestCase):

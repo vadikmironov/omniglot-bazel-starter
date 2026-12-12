@@ -195,6 +195,7 @@ CARGO_BAZEL_REPIN=1 bazel fetch @crates//...                          # Rust   �
 bazel run @rules_go//go -- mod tidy                                   # Go     — go.mod / go.sum
 bazel run //tools/js:pnpm_lock                                        # JS/TS  — package.json files
 bazel mod tidy                                                        # Bazel  — use_repo() calls in the MODULE segments
+bazel mod deps --lockfile_mode=update                                 # Bazel  — MODULE.bazel.lock as a whole, after any command above
 ```
 
 ### Dependency Updates
