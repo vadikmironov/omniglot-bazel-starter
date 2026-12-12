@@ -107,6 +107,12 @@
       "allowedVersions": "<7.29.0"
     },
     {
+      "description": "rules_cc stays below 0.2.30, which drops the macOS libtool flags from unix_cc_toolchain_config. toolchains_llvm builds its toolchain on that config, so every macOS static library fails with \"-o option: must be specified\". Lift once toolchains_llvm handles 0.2.30; its own update to it fails the same way.",
+      "matchManagers": ["bazel-module"],
+      "matchPackageNames": ["rules_cc"],
+      "allowedVersions": "<0.2.30"
+    },
+    {
       "description": "Distroless images are digest pins on floating tags rebuilt continuously upstream — no versioned releases exist to render a changelog from. Link the source and say so in the PR body instead. Grouped because the digests refresh together and land in one MODULE.bazel.lock refresh.",
       "matchPackageNames": ["/^gcr_io_distroless_/"],
       "groupName": "distroless base images",
@@ -116,12 +122,14 @@
       ]
     },
     {
-      "description": "Each of these needs a hand edit when it moves, so it stays out of the bazel modules group and cannot block every other module bump. rules_foreign_cc and gcc_toolchain carry patches in tools/*/patches (see #9) that must be re-checked or dropped. aspect_rules_lint sets the ruff version, so the ruff pre-commit hook has to move in the same PR.",
+      "description": "Each of these needs a hand edit when it moves, so it stays out of the bazel modules group and cannot block every other module bump. rules_foreign_cc, gcc_toolchain, aspect_bazel_lib and bazel_lib carry patches in tools/*/patches (see #9) that must be re-checked or dropped. aspect_rules_lint sets the ruff version, so the ruff pre-commit hook has to move in the same PR.",
       "matchManagers": ["bazel-module"],
       "matchPackageNames": [
         "aspect_rules_lint",
         "rules_foreign_cc",
-        "gcc_toolchain"
+        "gcc_toolchain",
+        "aspect_bazel_lib",
+        "bazel_lib"
       ],
       "groupName": null
     },

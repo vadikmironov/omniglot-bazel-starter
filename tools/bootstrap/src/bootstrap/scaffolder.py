@@ -495,6 +495,7 @@ _TEXT_EXTENSIONS = {
     ".md",
     ".mjs",
     ".mod",
+    ".patch",
     ".py",
     ".rs",
     ".sh",

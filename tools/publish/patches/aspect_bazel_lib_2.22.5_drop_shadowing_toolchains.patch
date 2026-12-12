@@ -1,0 +1,41 @@
+Drop the copy and coreutils toolchains that shadow bazel_lib's
+
+Since 2.20.2 these toolchain types are aliases of bazel_lib's, but this
+module still registers its own binaries for them, and those can win
+toolchain resolution. bazel_lib 3.8.0 gives the copy_to_directory tool
+its arguments in a params file that the older binary cannot read, so
+every copy_to_directory action fails with "failed to open config file:
+open @...params".
+
+Port of the upstream fix, released in 2.22.7:
+https://github.com/bazel-contrib/bazel-lib/issues/1312
+https://github.com/bazel-contrib/bazel-lib/pull/1313
+
+diff --git a/MODULE.bazel b/MODULE.bazel
+--- a/MODULE.bazel
++++ b/MODULE.bazel
+@@ -25,23 +25,17 @@
+ bazel_dep(name = "tar.bzl", version = "0.5.1")
+ 
+ bazel_lib_toolchains = use_extension("@aspect_bazel_lib//lib:extensions.bzl", "toolchains")
+-bazel_lib_toolchains.copy_directory()
+-bazel_lib_toolchains.copy_to_directory()
+ bazel_lib_toolchains.jq()
+ bazel_lib_toolchains.yq()
+-bazel_lib_toolchains.coreutils()
+ bazel_lib_toolchains.tar()
+ bazel_lib_toolchains.zstd()
+ bazel_lib_toolchains.expand_template()
+ bazel_lib_toolchains.bats()
+-use_repo(bazel_lib_toolchains, "bats_toolchains", "bsd_tar_toolchains", "copy_directory_toolchains", "copy_to_directory_toolchains", "coreutils_toolchains", "expand_template_toolchains", "jq", "jq_toolchains", "yq", "yq_toolchains", "zstd_toolchains")
++use_repo(bazel_lib_toolchains, "bats_toolchains", "bsd_tar_toolchains", "expand_template_toolchains", "jq", "jq_toolchains", "yq", "yq_toolchains", "zstd_toolchains")
+ 
+ register_toolchains(
+-    "@copy_directory_toolchains//:all",
+-    "@copy_to_directory_toolchains//:all",
+     "@jq_toolchains//:all",
+     "@yq_toolchains//:all",
+-    "@coreutils_toolchains//:all",
+     "@expand_template_toolchains//:all",
+     "@bats_toolchains//:all",
+     "@bsd_tar_toolchains//:all",

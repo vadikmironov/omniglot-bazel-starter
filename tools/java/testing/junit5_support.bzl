@@ -52,5 +52,5 @@ def java_junit5_test(name, test_class = None, deps = [], runtime_deps = [], **kw
         ],
         deps = deps + junit5_build_deps(),
         runtime_deps = runtime_deps + junit5_runtime_deps(),
-        **kwargs
+        **kwargs,
     )

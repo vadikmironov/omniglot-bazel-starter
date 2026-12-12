@@ -9,7 +9,7 @@
 # Please find documentation here:
 # https://github.com/bazelbuild/rules_pkg/releases
 #
-bazel_dep(name = "rules_pkg", version = "1.3.0")
+bazel_dep(name = "rules_pkg", version = "1.4.0")
 
 #
 # tar.bzl block
@@ -50,13 +50,18 @@ bazel_dep(name = "aspect_bazel_lib", version = "2.22.5")
 
 # The bundled jq toolchain pins jq 1.7 and offers no Windows arm64 platform, so
 # anything pulling it in fails to resolve there. jq has published the binary
-# since 1.8.0. Drop once this lands upstream; see the patch header.
+# since 1.8.0. Its copy toolchains shadow bazel_lib's, which breaks every
+# copy_to_directory action from bazel_lib 3.8.0 on. Drop each patch once it
+# lands upstream; see the patch headers. The version is pinned because Bazel
+# applies a MODULE.bazel patch to every version it reads during resolution.
 single_version_override(
     module_name = "aspect_bazel_lib",
     patch_strip = 1,
     patches = [
         "//tools/publish/patches:aspect_bazel_lib_2.22.5_jq_windows_arm64.patch",
+        "//tools/publish/patches:aspect_bazel_lib_2.22.5_drop_shadowing_toolchains.patch",
     ],
+    version = "2.22.5",
 )
 
 oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
@@ -79,14 +84,14 @@ oci = use_extension("@rules_oci//oci:extensions.bzl", "oci")
 #   - static/cc carry no version suffix — they encode flavor, not version.
 oci.pull(
     name = "gcr_io_distroless_java17",
-    digest = "sha256:cbbf140705ea2bd2157840d713ba54fe3435e84223aa450c6a8c2fec69fd8409",
+    digest = "sha256:fa16142bae7480e63a51927637acfcdc33d4c6fc6357a9db3de13feeec9fc0ac",
     image = "gcr.io/distroless/java17-debian13",
     platforms = ["linux/amd64"],
     tag = "nonroot",
 )
 oci.pull(
     name = "gcr_io_distroless_python3",
-    digest = "sha256:72de1dda9d4c52c370e2ef2d93c28e3e1a8193c92058b7dfa42bace38a83d114",
+    digest = "sha256:ea9e345788506e3b546f48ac256f461ab4c98bd08360878ae27fb1ec500304f0",
     image = "gcr.io/distroless/python3-debian13",
     platforms = ["linux/amd64"],
     tag = "nonroot",
@@ -100,7 +105,7 @@ oci.pull(
 )
 oci.pull(
     name = "gcr_io_distroless_cc",
-    digest = "sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2",
+    digest = "sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd",
     image = "gcr.io/distroless/cc-debian13",
     platforms = ["linux/amd64"],
     tag = "nonroot",

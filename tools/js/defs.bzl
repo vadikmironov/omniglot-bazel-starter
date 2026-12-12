@@ -68,7 +68,7 @@ def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", externa
         target = ["esnext"],
         tsconfig = _TSCONFIG_BASE,
         deps = deps,
-        **kwargs
+        **kwargs,
     )
 
 def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], tags = [], visibility = None, testonly = None, **kwargs):
@@ -114,7 +114,7 @@ def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], tags = [], visib
         tags = tags,
         visibility = visibility,
         testonly = testonly,
-        **kwargs
+        **kwargs,
     )
     js_library(
         name = name,

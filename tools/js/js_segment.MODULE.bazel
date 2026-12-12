@@ -4,6 +4,20 @@ bazel_dep(name = "aspect_rules_js", version = "3.6.1")
 # this rules_nodejs release.
 bazel_dep(name = "rules_nodejs", version = "6.7.7")
 
+# bazel_lib 3.8.0's Windows launcher no longer sets RUNFILES_MANIFEST_FILE,
+# so js_binary tools in build actions (tsc) cannot find their runfiles. The
+# floor keeps the patch applicable in every selection: rules_js alone selects
+# 3.7.0, which has neither the bug nor the patched lines. Drop both once the
+# fix lands upstream; see the patch header.
+bazel_dep(name = "bazel_lib", version = "3.8.0")
+single_version_override(
+    module_name = "bazel_lib",
+    patch_strip = 1,
+    patches = [
+        "//tools/js/patches:bazel_lib_3.8.0_windows_launcher_runfiles.patch",
+    ],
+)
+
 # There is no pnpm.pnpm() tag, so the pnpm version is the default of this
 # rules_js release.
 pnpm = use_extension("@aspect_rules_js//npm:extensions.bzl", "pnpm")
