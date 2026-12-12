@@ -64,10 +64,10 @@ freshness gate. The self-hosted run executes the repo's own refresh commands as
 | Manager | Commands |
 |---|---|
 | `bazel-module`, `cargo` | `bazel mod deps --lockfile_mode=update` |
-| `bazel-module`, `maven_install` artifacts (their own "maven artifacts" group) | `bazel run --repo_env=REPIN=1 @omniglot-bazel-starter_maven_dependencies//:pin`, then the lock refresh |
+| `bazel-module`, `maven_install` artifacts (their own "maven artifacts" group) | `bazel run --repo_env=REPIN=1 --repo_env=ANDROID_HOME= @omniglot-bazel-starter_maven_dependencies//:pin`, then the lock refresh |
 | `gomod` | `go mod tidy` with containerbase's Go; Bazel's `@rules_go//go` runner would pull the 2 GB LLVM toolchain, and go_deps is not in the module lock |
 | `pep621` | none: Renovate runs `uv lock` itself |
-| `npm` | `bazel run //tools/js:pnpm_lock`, so the pnpm that Bazel pins writes `pnpm-lock.yaml`; an update waits until the release is 7 days old |
+| `npm` | `bazel run --repo_env=ANDROID_HOME= //tools/js:pnpm_lock`, so the pnpm that Bazel pins writes `pnpm-lock.yaml`; an update waits until the release is 7 days old |
 
 The command allowlist lives in `renovate-global.json5`; the tasks live in
 `/renovate.json`. A command that is not on the allowlist does not run.
