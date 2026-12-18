@@ -137,6 +137,12 @@
       "allowedVersions": "<0.2.30"
     },
     {
+      "description": "gazelle skips 0.55.0. On a Windows checkout (CRLF line endings), its go_deps keeps a carriage return on each go.sum line, so the same sum from two go.sum files does not match (\"Conflicting sums for Go module ...\"). The fix is in gazelle after 0.55.0. Drop this rule when the update to the next release passes on Windows.",
+      "matchManagers": ["bazel-module"],
+      "matchPackageNames": ["gazelle"],
+      "allowedVersions": "!/^0\\.55\\.0$/"
+    },
+    {
       "description": "Distroless images are digest pins on floating tags rebuilt continuously upstream — no versioned releases exist to render a changelog from. Link the source and say so in the PR body instead. Grouped because the digests refresh together and land in one MODULE.bazel.lock refresh.",
       "matchPackageNames": ["/^gcr_io_distroless_/"],
       "groupName": "distroless base images",
