@@ -25,8 +25,8 @@ rust_library(
     srcs = ["criterion_pprof.rs"],
     visibility = ["//visibility:public"],
     deps = [
-        "@crates//:criterion",
-        "@crates//:pprof",
+        "@crates//criterion",
+        "@crates//pprof",
     ],
 )
 
@@ -36,8 +36,8 @@ rust_test(
     srcs = ["criterion_pprof_test.rs"],
     deps = [
         ":criterion_pprof",
-        "@crates//:criterion",
-        "@crates//:pprof",
+        "@crates//criterion",
+        "@crates//pprof",
     ],
 )
 

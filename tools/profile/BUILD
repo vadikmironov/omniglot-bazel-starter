@@ -48,9 +48,9 @@ py_binary(
     ],
     data = [
         "//tools/profile/pb2folded",
-        "@crates//:flamelens__flamelens",
-        "@crates//:inferno__inferno-collapse-perf",
-        "@crates//:inferno__inferno-flamegraph",
+        "@crates//flamelens__flamelens",
+        "@crates//inferno__inferno-collapse-perf",
+        "@crates//inferno__inferno-flamegraph",
         # --- BEGIN lang:cpp ---
         "@com_github_google_pprof//:pprof",
         "@llvm_toolchain_llvm//:bin/llvm-symbolizer",
@@ -60,9 +60,9 @@ py_binary(
         # --- END lang:java ---
     ],
     env = {
-        "PROFILE_COLLAPSE_PERF": "$(rlocationpath @crates//:inferno__inferno-collapse-perf)",
-        "PROFILE_FLAMELENS": "$(rlocationpath @crates//:flamelens__flamelens)",
-        "PROFILE_INFERNO": "$(rlocationpath @crates//:inferno__inferno-flamegraph)",
+        "PROFILE_COLLAPSE_PERF": "$(rlocationpath @crates//inferno__inferno-collapse-perf)",
+        "PROFILE_FLAMELENS": "$(rlocationpath @crates//flamelens__flamelens)",
+        "PROFILE_INFERNO": "$(rlocationpath @crates//inferno__inferno-flamegraph)",
         "PROFILE_PB2FOLDED": "$(rlocationpath //tools/profile/pb2folded)",
         # --- BEGIN lang:cpp ---
         "PROFILE_LLVM_SYMBOLIZER": "$(rlocationpath @llvm_toolchain_llvm//:bin/llvm-symbolizer)",
