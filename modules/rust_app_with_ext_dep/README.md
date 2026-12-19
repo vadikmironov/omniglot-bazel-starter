@@ -11,14 +11,14 @@ rust_binary(
     name = "rust_app_with_ext_dep",
     srcs = ["src/main.rs"],
     deps = [
-        "@crates//:reqwest",
-        "@crates//:tokio",
-        "@crates//:august",
+        "@crates//reqwest",
+        "@crates//tokio",
+        "@crates//august",
     ],
 )
 ```
 
-Crates are referenced via `@crates//:crate_name`. The `@crates` repository is generated from `tools/rust/Cargo.toml` using rules_rust's crate_universe.
+Crates are referenced via `@crates//crate_name`. The `@crates` repository is generated from `tools/rust/Cargo.toml` using rules_rust's crate_universe.
 
 ## Adding New Dependencies
 
@@ -27,7 +27,7 @@ Crates are referenced via `@crates//:crate_name`. The `@crates` repository is ge
    [dependencies]
    serde = { version = "1.0", features = ["derive"] }
    ```
-2. Use `@crates//:serde` in your BUILD file's `deps`
+2. Use `@crates//serde` in your BUILD file's `deps`
 
 Unlike Python or Java, no explicit lockfile regeneration step is needed—Bazel picks up Cargo.toml changes automatically.
 

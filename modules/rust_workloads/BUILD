@@ -10,7 +10,7 @@ rust_library(
     name = "rust_workloads",
     srcs = glob(["src/**/*.rs"]),
     crate_root = "src/rust_workloads.rs",
-    deps = ["@crates//:rand"],
+    deps = ["@crates//rand"],
 )
 
 rust_test(
@@ -83,7 +83,7 @@ rust_binary(
     deps = [
         ":rust_workloads",
         "//tools/profile/criterion_pprof",
-        "@crates//:criterion",
+        "@crates//criterion",
     ],
 )
 
@@ -94,7 +94,7 @@ rust_binary(
     deps = [
         ":rust_workloads",
         "//tools/profile/criterion_pprof",
-        "@crates//:criterion",
+        "@crates//criterion",
     ],
 )
 
@@ -105,7 +105,7 @@ rust_binary(
     deps = [
         ":rust_workloads",
         "//tools/profile/criterion_pprof",
-        "@crates//:criterion",
+        "@crates//criterion",
     ],
 )
 

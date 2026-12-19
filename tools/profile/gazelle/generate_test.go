@@ -114,7 +114,7 @@ func TestOptIn_GeneratesBenchAndMem(t *testing.T) {
 			}
 			// CPU capture arrives as a dep, not a per-package shim: the
 			// criterion Profiler lives in //tools/profile/criterion_pprof.
-			want := []string{":foo", "@crates//:criterion", criterionPprofDep}
+			want := []string{":foo", "@crates//criterion", criterionPprofDep}
 			if got := r.AttrStrings("deps"); !reflect.DeepEqual(got, want) {
 				t.Errorf("bench deps = %v, want %v", got, want)
 			}

@@ -53,7 +53,7 @@ func generateRustWorkloads(args language.GenerateArgs) []*rule.Rule {
 		r := rule.NewRule(kindRustBinary, name)
 		r.SetAttr("srcs", []string{src})
 		r.SetAttr("tags", []string{tagCPU})
-		r.SetAttr("deps", []string{":" + lib, "@crates//:criterion", criterionPprofDep})
+		r.SetAttr("deps", []string{":" + lib, "@crates//criterion", criterionPprofDep})
 		out = append(out, r)
 	}
 

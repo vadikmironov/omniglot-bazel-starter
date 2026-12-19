@@ -18,12 +18,12 @@ py_test(
     srcs = ["test_spine.py"],
     data = glob(["testdata/*.pb"]) + [
         "//tools/profile/pb2folded",
-        "@crates//:inferno__inferno-collapse-perf",
-        "@crates//:inferno__inferno-flamegraph",
+        "@crates//inferno__inferno-collapse-perf",
+        "@crates//inferno__inferno-flamegraph",
     ],
     env = {
-        "PROFILE_COLLAPSE_PERF": "$(rlocationpath @crates//:inferno__inferno-collapse-perf)",
-        "PROFILE_INFERNO": "$(rlocationpath @crates//:inferno__inferno-flamegraph)",
+        "PROFILE_COLLAPSE_PERF": "$(rlocationpath @crates//inferno__inferno-collapse-perf)",
+        "PROFILE_INFERNO": "$(rlocationpath @crates//inferno__inferno-flamegraph)",
         "PROFILE_PB2FOLDED": "$(rlocationpath //tools/profile/pb2folded)",
     },
     deps = ["//tools/profile:profiling_lib"],

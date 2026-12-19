@@ -15,9 +15,9 @@ rust_binary(
     name = "rust_app_with_ext_dep",
     srcs = ["src/main.rs"],
     deps = [
-        "@crates//:august",
-        "@crates//:reqwest",
-        "@crates//:tokio",
+        "@crates//august",
+        "@crates//reqwest",
+        "@crates//tokio",
     ],
 )
 
