@@ -85,10 +85,9 @@ jobs:
     permissions:
       contents: read
 
-    env:
-      # Read by .github/scripts/bazel.sh; empty on fork PRs, which get no secrets.
-      BUILDBUDDY_API_KEY: ${{ secrets.BUILDBUDDY_API_KEY }}
-
+    # No BUILDBUDDY_API_KEY: the profile tool's own Bazel commands get no remote
+    # cache flags, so they could find outputs (the Go builder) that the first
+    # command left in the remote cache only. The disk cache serves all alike.
     steps:
     - uses: actions/checkout@v7
     - uses: ./.github/actions/setup_linux
