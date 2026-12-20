@@ -27,9 +27,10 @@ Review mode asks about the files that the starter ships one by one: the config f
    - `lint` — the full static-analysis pipeline (the `rules_lint` aspects incl. ty, bandit, ESLint, Go `nogo`) plus the `lint_gen` rule generator.
    - `publish` — the `publish_gen` Gazelle extension that emits `:publish` targets for Maven / PyPI / generic registries.
    - `electron` — the `electron_app` rule and the Electron archives, for desktop apps in JavaScript/TypeScript.
-   - `custom_toolchains` — the non-default host/local toolchains for each selected language (host GCC/Clang, host Python, local Go SDK, and all Corretto JDKs). These are machine-specific, so they're opt-in; the hermetic defaults always ship. No-op for Rust and JavaScript/TypeScript.
+   - `host_toolchains` — the toolchains that use what is installed on the machine, for each selected language (host GCC/Clang, host Python, host JDK, local Go SDK). These are machine-specific, so they're opt-in; the hermetic defaults always ship. No-op for Rust and JavaScript/TypeScript. Before it was renamed, this feature was `custom_toolchains`; a re-bootstrap reads the old name as `host_toolchains`.
+   - `vendor_toolchains` — vendor toolchains on top of `host_toolchains`: the Amazon Corretto JDKs (local and remote) and the downloaded, pinned xPack GCC and LLVM Clang (`gcc_remote`, `clang_remote`).
 
-   A feature auto-adds any language it requires.
+   A feature auto-adds any language or feature it requires.
 5. **Code directory** — the top-level dir that holds your modules/services/apps (default `modules`).
 
 ## What it does

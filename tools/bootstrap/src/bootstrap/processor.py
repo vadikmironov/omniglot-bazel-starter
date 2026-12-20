@@ -23,14 +23,17 @@ A tag is one or more space-separated predicates (``lang:*``, ``feature:*`` or
 So ``lang:cpp,java feature:lint`` means "(cpp OR java) AND lint". Sections
 must not nest; a two-condition tag expresses what nesting otherwise would.
 The END marker must repeat the BEGIN tag (whitespace-insensitive).
+
+A marker can also be an HTML comment, so that it does not show in rendered
+Markdown: ``<!-- --- BEGIN feature:publish --- -->``.
 """
 
 import re
 
 _PREDICATE = r"(?:(?:lang|feature):\S+|exclude)"
 _TAG = rf"{_PREDICATE}(?:\s+{_PREDICATE})*"
-_BEGIN_RE = re.compile(rf"^\s*(?:#|//)\s*---\s*BEGIN\s+({_TAG})\s*---\s*$")
-_END_RE = re.compile(rf"^\s*(?:#|//)\s*---\s*END\s+({_TAG})\s*---\s*$")
+_BEGIN_RE = re.compile(rf"^\s*(?:#|//|<!--)\s*---\s*BEGIN\s+({_TAG})\s*---\s*(?:-->)?\s*$")
+_END_RE = re.compile(rf"^\s*(?:#|//|<!--)\s*---\s*END\s+({_TAG})\s*---\s*(?:-->)?\s*$")
 
 
 def _predicate_included(predicate: str, selected_languages: set[str], selected_features: set[str]) -> bool:

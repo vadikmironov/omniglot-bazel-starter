@@ -27,6 +27,7 @@ from bootstrap.manifest import (
     file_fingerprint,
     load_manifest,
     read_bootstrap_inventory,
+    read_bootstrap_marker,
     resolve_files,
 )
 from bootstrap.processor import has_user_region
@@ -318,7 +319,7 @@ class TestScaffolder(unittest.TestCase):
     def _assert_no_markers(self, target: Path) -> None:
         """No BEGIN/END section marker lines remain in any generated file.
 
-        Covers both ``#`` and ``//`` comment forms and ``lang:`` / ``feature:`` /
+        Covers the ``#``, ``//`` and ``<!--`` comment forms and ``lang:`` / ``feature:`` /
         ``exclude`` predicates — the ``//`` + ``feature:`` cases matter for the
         gazelle ``.go`` files, whose markers a directory copy would have leaked.
         The ``user-managed`` region is deliberately not matched (it survives).
@@ -334,7 +335,7 @@ class TestScaffolder(unittest.TestCase):
             for kind in ("BEGIN", "END"):
                 self.assertNotRegex(
                     content,
-                    rf"(?:#|//)\s*---\s*{kind}\s+(?:lang:|feature:|exclude)",
+                    rf"(?:#|//|<!--)\s*---\s*{kind}\s+(?:lang:|feature:|exclude)",
                     f"{kind} section marker in {rel}",
                 )
 
@@ -1018,76 +1019,123 @@ class TestScaffolder(unittest.TestCase):
         self.assertNotIn("Describe your project here", content)  # seed replaced
         self.assertIn("## Install Bazelisk", content)  # baseline refreshed
 
-    def test_custom_toolchains_gating(self) -> None:
-        """custom_toolchains ON ships each language's toolchain dir, its host/local
-        registration, and the README section; OFF drops them while keeping every
-        language's hermetic default."""
+    _VENDOR_FILES = (
+        "tools/java/toolchains/local_corretto_toolchains.bzl",
+        "tools/java/toolchains/local_corretto_toolchains_setup.ps1",
+        "tools/java/toolchains/local_corretto_toolchains_setup.sh",
+        "tools/java/toolchains/remote_corretto_toolchains.bzl",
+    )
+    _HOST_CONFIGS = ("gcc_host", "clang_host", "python_host", "java_host", "go_host")
+    _VENDOR_CONFIGS = ("gcc_remote", "clang_remote", "local_corretto", "remote_corretto")
+
+    def test_host_toolchains_gating(self) -> None:
+        """host_toolchains ON ships each language's toolchain dir, its host
+        registration, and the README section, without the vendor toolchains;
+        OFF drops them while keeping every language's hermetic default."""
         langs = {"python", "cpp", "java", "go"}
-        on = self._scaffold(langs, features={"custom_toolchains"})
+        on = self._scaffold(langs, features={"host_toolchains"})
         off = self._scaffold(langs)
 
-        for d in ("tools/cpp/toolchains", "tools/go/toolchains", "tools/java/toolchains"):
-            self.assertTrue((on / d).is_dir(), f"{d} missing with custom_toolchains")
-            self.assertFalse((off / d).exists(), f"{d} present without custom_toolchains")
+        for d in ("tools/cpp/toolchains", "tools/go/toolchains", "tools/java/toolchains", "tools/python/toolchains"):
+            self.assertTrue((on / d).is_dir(), f"{d} missing with host_toolchains")
+            self.assertFalse((off / d).exists(), f"{d} present without host_toolchains")
+        self.assertTrue((on / "tools/java/toolchains/host_jdk_discovery.bzl").is_file())
+        # The generic remote_cc_toolchain rule ships with the host toolchains.
+        self.assertTrue((on / "tools/cpp/toolchains/remote_cc_toolchains.bzl").is_file())
+        for rel in self._VENDOR_FILES:
+            self.assertFalse((on / rel).exists(), f"{rel} present without vendor_toolchains")
 
-        # cpp_segment: rules_cc dep always; host register block gated.
+        # cpp_segment: rules_cc dep always; host register block gated; the
+        # starter's remote compiler instances need vendor_toolchains.
         cpp_on = (on / "tools" / "cpp" / "cpp_segment.MODULE.bazel").read_text()
         cpp_off = (off / "tools" / "cpp" / "cpp_segment.MODULE.bazel").read_text()
         self.assertIn("rules_cc", cpp_on)
         self.assertIn("rules_cc", cpp_off)
         self.assertIn("host_gcc_cc_toolchain", cpp_on)
         self.assertNotIn("host_gcc_cc_toolchain", cpp_off)
-        self.assertIn("remote_cc_toolchain", cpp_on)
+        self.assertNotIn("remote_cc_toolchain", cpp_on)
         self.assertNotIn("remote_cc_toolchain", cpp_off)
 
-        # java_segment: rules_jvm_external always; ALL Corretto (local + remote) gated.
+        # java_segment: rules_jvm_external always; host JDK gated; no Corretto.
         java_on = (on / "tools" / "java" / "java_segment.MODULE.bazel").read_text()
         java_off = (off / "tools" / "java" / "java_segment.MODULE.bazel").read_text()
         self.assertIn("rules_jvm_external", java_off)
-        for needle in ("local_corretto_toolchains", "remote_corretto_toolchains", "local_host_jdk_toolchain"):
-            self.assertIn(needle, java_on)
-            self.assertNotIn(needle, java_off)
+        self.assertIn("local_host_jdk_toolchain", java_on)
+        self.assertNotIn("local_host_jdk_toolchain", java_off)
+        self.assertNotIn("corretto", java_on)
 
         # go_segment: local SDK gated.
         self.assertIn("host_go_sdk", (on / "tools" / "go" / "go_segment.MODULE.bazel").read_text())
         self.assertNotIn("host_go_sdk", (off / "tools" / "go" / "go_segment.MODULE.bazel").read_text())
 
-        # .bazelrc: custom configs gated; hermetic default JDK stays either way.
+        # .bazelrc: host configs gated; no vendor configs; hermetic default JDK stays.
         rc_on = (on / ".bazelrc").read_text()
         rc_off = (off / ".bazelrc").read_text()
-        for cfg in (
-            "gcc_host",
-            "clang_host",
-            "gcc_remote",
-            "clang_remote",
-            "python_host",
-            "java_host",
-            "go_host",
-            "local_corretto",
-            "remote_corretto",
-        ):
-            self.assertIn(cfg, rc_on, f"{cfg} missing with custom_toolchains")
-            self.assertNotIn(cfg, rc_off, f"{cfg} present without custom_toolchains")
+        for cfg in self._HOST_CONFIGS:
+            self.assertIn(cfg, rc_on, f"{cfg} missing with host_toolchains")
+            self.assertNotIn(cfg, rc_off, f"{cfg} present without host_toolchains")
+        for cfg in self._VENDOR_CONFIGS:
+            self.assertNotIn(cfg, rc_on, f"{cfg} present without vendor_toolchains")
         self.assertIn("remotejdk_17", rc_on)
         self.assertIn("remotejdk_17", rc_off)
 
-        # README Custom Toolchains section gated by the feature.
-        self.assertIn("## Custom Toolchains", (on / "README.md").read_text())
-        self.assertNotIn("## Custom Toolchains", (off / "README.md").read_text())
+        # READMEs: the section and the toolchain-dir READMEs leave the vendor parts out.
+        readme_on = (on / "README.md").read_text()
+        self.assertIn("## Other Toolchains", readme_on)
+        self.assertNotIn("## Other Toolchains", (off / "README.md").read_text())
+        for cfg in self._VENDOR_CONFIGS:
+            self.assertNotIn(cfg, readme_on)
+        self.assertNotIn("Corretto", (on / "tools/java/toolchains/README.md").read_text())
+        cpp_readme = (on / "tools/cpp/toolchains/README.md").read_text()
+        self.assertIn("### Add your own compiler", cpp_readme)
+        self.assertNotIn("gcc_remote", cpp_readme)
+        self._assert_no_markers(on)
 
-    def test_custom_toolchains_noop_for_rust(self) -> None:
-        """Selecting custom_toolchains with only Rust is a clean no-op: no toolchain
+    def test_vendor_toolchains_gating(self) -> None:
+        """vendor_toolchains adds host_toolchains, the Corretto and remote
+        compiler files, configs, segment blocks and README parts."""
+        target = self._scaffold({"python", "cpp", "java", "go"}, features={"vendor_toolchains"})
+        for rel in self._VENDOR_FILES:
+            self.assertTrue((target / rel).is_file(), f"{rel} missing with vendor_toolchains")
+        rc = (target / ".bazelrc").read_text()
+        for cfg in self._HOST_CONFIGS + self._VENDOR_CONFIGS:
+            self.assertIn(cfg, rc, f"{cfg} missing with vendor_toolchains")
+        java = (target / "tools" / "java" / "java_segment.MODULE.bazel").read_text()
+        for needle in ("local_host_jdk_toolchain", "local_corretto_toolchains", "remote_corretto_toolchains"):
+            self.assertIn(needle, java)
+        cpp = (target / "tools" / "cpp" / "cpp_segment.MODULE.bazel").read_text()
+        for needle in ("host_gcc_cc_toolchain", "remote_xpack_gcc", "remote_llvm_clang"):
+            self.assertIn(needle, cpp)
+        readme = (target / "README.md").read_text()
+        self.assertIn("--config=gcc_remote", readme)
+        self.assertIn("--config=java_17_remote_corretto_jdk", readme)
+        self.assertIn("## Amazon Corretto JDKs", (target / "tools/java/toolchains/README.md").read_text())
+        self.assertIn("remote_xpack_gcc", (target / "tools/cpp/toolchains/README.md").read_text())
+        marker = read_bootstrap_marker(target, self.manifest)
+        self.assertIsNotNone(marker)
+        self.assertEqual(marker[1] if marker else None, {"host_toolchains", "vendor_toolchains"})
+        self._assert_no_markers(target)
+
+    def test_vendor_toolchains_rust_link_args_need_cpp_and_rust(self) -> None:
+        """The gcc_remote rustc link args ship only with both cpp and rust."""
+        with_rust = (self._scaffold({"cpp", "rust"}, features={"vendor_toolchains"}) / ".bazelrc").read_text()
+        without = (self._scaffold({"cpp"}, features={"vendor_toolchains"}) / ".bazelrc").read_text()
+        self.assertIn("build:gcc_remote --@rules_rust", with_rust)
+        self.assertNotIn("build:gcc_remote --@rules_rust", without)
+
+    def test_host_toolchains_noop_for_rust(self) -> None:
+        """Selecting host_toolchains with only Rust is a clean no-op: no toolchain
         dirs, no README section (rules_rust has no local toolchain)."""
-        target = self._scaffold({"rust"}, features={"custom_toolchains"})
+        target = self._scaffold({"rust"}, features={"host_toolchains"})
         self.assertFalse((target / "tools" / "cpp" / "toolchains").exists())
-        self.assertNotIn("## Custom Toolchains", (target / "README.md").read_text())
+        self.assertNotIn("## Other Toolchains", (target / "README.md").read_text())
 
-    def test_custom_toolchains_noop_for_js(self) -> None:
-        """custom_toolchains with only js is a clean no-op, as it is for Rust:
+    def test_host_toolchains_noop_for_js(self) -> None:
+        """host_toolchains with only js is a clean no-op, as it is for Rust:
         rules_js always supplies Node.js and pnpm."""
-        target = self._scaffold({"js"}, features={"custom_toolchains"})
+        target = self._scaffold({"js"}, features={"host_toolchains"})
         self.assertEqual(list((target / "tools").glob("*/toolchains")), [])
-        self.assertNotIn("## Custom Toolchains", (target / "README.md").read_text())
+        self.assertNotIn("## Other Toolchains", (target / "README.md").read_text())
         self._assert_no_markers(target)
 
     def test_module_labels_resolve_with_features(self) -> None:
@@ -1101,7 +1149,8 @@ class TestScaffolder(unittest.TestCase):
         selections: list[tuple[set[str], set[str]]] = [
             (set(LANGUAGES), set(self.manifest.features)),
             ({"cpp"}, {"lint"}),
-            ({"cpp"}, {"custom_toolchains"}),
+            ({"cpp", "java"}, {"host_toolchains"}),
+            ({"cpp", "java"}, {"vendor_toolchains"}),
             ({"java"}, {"lint"}),
             (set(), {"publish"}),
             (set(), {"coverage"}),

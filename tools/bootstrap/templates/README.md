@@ -100,35 +100,44 @@ bazel run //tools/js:pnpm_lock                                        # JS/TS  �
 bazel mod deps --lockfile_mode=update                                 # Bazel  — MODULE.bazel.lock as a whole, after any command above
 ```
 
-# --- BEGIN feature:custom_toolchains lang:cpp,python,java,go ---
-## Custom Toolchains
+# --- BEGIN feature:host_toolchains lang:cpp,python,java,go ---
+## Other Toolchains
 
-Besides the hermetic defaults, optional host/local toolchains are selectable via
-`--config` (machine-specific — install the toolchain first; setup lives under
-`tools/<lang>/toolchains/`):
+Besides the hermetic defaults, you can select other toolchains with `--config`.
+The host toolchains use the compilers, interpreters and SDKs that are installed
+on the machine. The setup is in `tools/<lang>/toolchains/`.
+# --- END feature:host_toolchains lang:cpp,python,java,go ---
+# --- BEGIN feature:vendor_toolchains lang:cpp,java ---
+The vendor toolchains download a pinned compiler or JDK when you first use them.
+# --- END feature:vendor_toolchains lang:cpp,java ---
+# --- BEGIN feature:host_toolchains lang:cpp,python,java,go ---
 
 ```bash
-# --- END feature:custom_toolchains lang:cpp,python,java,go ---
-# --- BEGIN feature:custom_toolchains lang:cpp ---
+# --- END feature:host_toolchains lang:cpp,python,java,go ---
+# --- BEGIN feature:host_toolchains lang:cpp ---
 bazel build --config=gcc_host //...                      # C++ via host GCC
 bazel build --config=clang_host //...                    # C++ via host Clang
+# --- END feature:host_toolchains lang:cpp ---
+# --- BEGIN feature:vendor_toolchains lang:cpp ---
 bazel build --config=gcc_remote //...                    # C++ via downloaded pinned xPack GCC
 bazel build --config=clang_remote //...                  # C++ via downloaded pinned Clang (hermetic-llvm minimal)
-# --- END feature:custom_toolchains lang:cpp ---
-# --- BEGIN feature:custom_toolchains lang:python ---
+# --- END feature:vendor_toolchains lang:cpp ---
+# --- BEGIN feature:host_toolchains lang:python ---
 bazel build --config=python_host //...                   # Python via host interpreter (auto-discovered)
-# --- END feature:custom_toolchains lang:python ---
-# --- BEGIN feature:custom_toolchains lang:java ---
+# --- END feature:host_toolchains lang:python ---
+# --- BEGIN feature:host_toolchains lang:java ---
 bazel build --config=java_host //...                     # Java via newest host JDK (auto-discovered)
+# --- END feature:host_toolchains lang:java ---
+# --- BEGIN feature:vendor_toolchains lang:java ---
 bazel build --config=java_17_local_corretto_jdk //...    # Java via local Corretto JDK 17
 bazel build --config=java_17_remote_corretto_jdk //...   # Java via downloaded Corretto JDK 17
-# --- END feature:custom_toolchains lang:java ---
-# --- BEGIN feature:custom_toolchains lang:go ---
+# --- END feature:vendor_toolchains lang:java ---
+# --- BEGIN feature:host_toolchains lang:go ---
 bazel build --config=go_host //...                       # Go via newest host SDK (auto-discovered)
-# --- END feature:custom_toolchains lang:go ---
-# --- BEGIN feature:custom_toolchains lang:cpp,python,java,go ---
+# --- END feature:host_toolchains lang:go ---
+# --- BEGIN feature:host_toolchains lang:cpp,python,java,go ---
 ```
-# --- END feature:custom_toolchains lang:cpp,python,java,go ---
+# --- END feature:host_toolchains lang:cpp,python,java,go ---
 
 # --- BEGIN feature:remote_cache ---
 ## Remote Cache (BuildBuddy)

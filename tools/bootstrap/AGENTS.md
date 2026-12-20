@@ -162,9 +162,12 @@ the feature is selected.
   that go with the feature). Current: `publish`, `lint` (both require `go`), `coverage`,
   `profiling` (requires `rust`+`go`+`python`), `electron` (requires `js`; owns
   `tools/electron`, the `feature:electron` include in `MODULE.bazel` and the `electron`
-  package of the root `package.json`), `custom_toolchains` and `remote_cache`
-  (the last two take no `requires` and own no files — they gate via markers/excludes
-  only; see below).
+  package of the root `package.json`), `host_toolchains`, `vendor_toolchains`
+  (`requires_features = ["host_toolchains"]`) and `remote_cache` (the last three take no
+  `requires` and own no plain files — they gate via markers/excludes; see below).
+  `requires_features` lists features that a feature needs: `effective_features()` adds
+  them, and the CLI prints a note. `former_names` lists earlier keys of a renamed feature:
+  `read_bootstrap_marker` maps them to the current key.
 - `[language_files]` — individual files in shared dirs, keyed by comma-tag (OR over languages).
 - `[composite]` — files always run through the section filter (always shipped).
 - `[composite_language_files]` — composite files shipped only when their language is
@@ -185,6 +188,9 @@ Composite files carry markers that are consumed (stripped) at scaffold time:
 ...
 # --- END lang:python ---
 ```
+
+In Markdown, use the HTML-comment form so that the markers do not render:
+`<!-- --- BEGIN feature:vendor_toolchains --- -->`.
 
 Tag grammar — two operators, distinct precedence:
 
@@ -257,17 +263,24 @@ comments, not content.
   `feature:remote_cache` markers. It owns no files and has no `requires` (caching is
   language-agnostic). The `try-import user.bazelrc` line stays `lang:core` (the template
   still ships its shared-repo-cache / publish blocks regardless).
-- The **`custom_toolchains` feature** owns each language's *non-default* (host / local /
-  custom-remote) toolchain wiring beyond the hermetic default — gcc/clang host (C++),
-  host interpreter (Python), local SDK (Go), and **all** Corretto incl. remote (Java).
-  It owns no files: the `.bazelrc` configs and MODULE-segment registrations are wrapped in
-  `feature:custom_toolchains` (segments) / `feature:custom_toolchains lang:X` (`.bazelrc`)
-  markers, and the whole `tools/<lang>/toolchains` dirs ride via
-  `[exclude.when_feature_absent].custom_toolchains`. `cpp_segment.MODULE.bazel` is a
+- The **`host_toolchains` feature** (formerly `custom_toolchains`) owns each language's
+  host toolchain wiring beyond the hermetic default — gcc/clang host (C++), host
+  interpreter (Python), host JDK (Java), local SDK (Go) — plus the generic
+  `remote_cc_toolchain` rule. The `.bazelrc` configs and MODULE-segment registrations are
+  wrapped in `feature:host_toolchains` (segments) / `feature:host_toolchains lang:X`
+  (`.bazelrc`) markers, and the whole `tools/<lang>/toolchains` dirs ride via
+  `[exclude.when_feature_absent].host_toolchains`. `cpp_segment.MODULE.bazel` is a
   composite_language_file so its host register block can be filtered (the `rules_cc` dep
-  stays). No `requires` and a no-op for Rust (rules_rust has no local toolchain) and for
-  `js` (rules_js always supplies Node.js and pnpm). The
-  hermetic defaults (LLVM, rules_python download, `remotejdk_17`, remote Go SDK) always stay.
+  stays). The cpp and java `tools/<lang>/toolchains/README.md` are its
+  composite_language_files, with HTML-comment markers (`<!-- --- BEGIN ... --- -->`) so
+  the markers do not render. No `requires` and a no-op for Rust (rules_rust has no local
+  toolchain) and for `js` (rules_js always supplies Node.js and pnpm). The hermetic defaults
+  (LLVM, rules_python download, `remotejdk_17`, remote Go SDK) always stay.
+- The **`vendor_toolchains` feature** owns the Corretto JDKs (local and remote) and the
+  starter's `remote_cc_toolchain` instances (xPack GCC `gcc_remote`, LLVM Clang
+  `clang_remote`). Its files share the host dirs, so
+  `[exclude.when_feature_absent].vendor_toolchains` lists them one by one; its `.bazelrc`
+  configs, segment blocks and README sections use `feature:vendor_toolchains` markers.
 - A composite file ships only when its language is selected; a `feature:` section inside
   it adds the feature condition. For **always-shipped** files (`.bazelrc`, root `BUILD`)
   that need *both*, use a multi-condition tag (`feature:lint lang:python`). For whole,

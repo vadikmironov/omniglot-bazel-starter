@@ -76,7 +76,7 @@ gcc_toolchains.toolchain(
 )
 use_repo(gcc_toolchains, "gcc_toolchain_x86_64")
 
-# --- BEGIN feature:custom_toolchains ---
+# --- BEGIN feature:host_toolchains ---
 # Probe the host g++/clang++ at fetch time for their builtin include dirs and
 # tool bin dir, so the host toolchains below adapt to whatever compiler version
 # is installed. Refresh after a compiler upgrade with `bazel fetch --configure --force`.
@@ -92,7 +92,9 @@ register_toolchains(
 register_toolchains(
     "//tools/cpp/toolchains:host_clang_cc_toolchain_for_linux_x86_64",
 )
+# --- END feature:host_toolchains ---
 
+# --- BEGIN feature:vendor_toolchains ---
 # Remote pinned compilers: downloaded on first use of their --config
 # (gcc_remote / clang_remote), never register_toolchains()'d, so the
 # archives are only fetched when selected. They link against the host glibc.
@@ -134,4 +136,4 @@ remote_cc_toolchain(
     },
     urls = ["https://github.com/hermeticbuild/hermetic-llvm/releases/download/llvm-23.1.2-1/llvm-toolchain-minimal-23.1.2-linux-amd64-musl.tar.zst"],
 )
-# --- END feature:custom_toolchains ---
+# --- END feature:vendor_toolchains ---

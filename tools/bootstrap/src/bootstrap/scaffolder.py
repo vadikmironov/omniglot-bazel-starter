@@ -24,6 +24,7 @@ from bootstrap.manifest import (
     all_composite_files,
     compute_orphans,
     effective_excluded_files,
+    effective_features,
     feature_npm_packages,
     infer_orphans,
     read_bootstrap_inventory,
@@ -111,7 +112,7 @@ def scaffold_repo(
     it, existing files are overwritten — though managed files always carry
     their ``user-managed`` region forward via splicing, re-bootstrap or not.
     """
-    selected_features = selected_features or set()
+    selected_features = effective_features(manifest, selected_features or set())
     target_path.mkdir(parents=True, exist_ok=True)
 
     # Read the earlier run's tables now: step 7 overwrites the marker. A marker
@@ -121,7 +122,7 @@ def scaffold_repo(
     predates_inventory = old_files is None and (target_path / BOOTSTRAP_MARKER_FILE).is_file()
 
     # Build lookup of files to skip during directory copies. Feature-conditional
-    # excludes (e.g. tools/cpp/toolchains/ when custom_toolchains is off) are
+    # excludes (e.g. tools/cpp/toolchains/ when host_toolchains is off) are
     # folded in here so a gated subdirectory is pruned from its language
     # tool-directory copytree.
     # All composite files, not just the resolved ones: an unselected

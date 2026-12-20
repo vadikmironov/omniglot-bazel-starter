@@ -17,6 +17,7 @@ from bootstrap.manifest import (
     UNVERIFIED,
     BootstrapManifest,
     compute_prune_set,
+    effective_features,
     load_manifest,
     orphan_status,
     resolve_files,
@@ -346,6 +347,7 @@ def _ask_fresh(target_path: Path, manifest: BootstrapManifest) -> tuple[str, set
         ).ask()
         selected_features = set(feats or [])
 
+    selected_features = _promote_required_features(manifest, selected_features)
     selected_languages = _promote_for_features(manifest, selected_languages, selected_features)
 
     module_dir = questionary.text(
@@ -424,8 +426,23 @@ def _reuse_detected(detected: DetectedRepo, manifest: BootstrapManifest) -> tupl
         ).ask()
         selected_features = set(feats or [])
 
+    selected_features = _promote_required_features(manifest, selected_features)
     selected_languages = _promote_for_features(manifest, selected_languages, selected_features)
     return detected.name, selected_languages, selected_features, detected.module_dir
+
+
+def _promote_required_features(manifest: BootstrapManifest, selected_features: set[str]) -> set[str]:
+    """Force-add the features that *selected_features* require, with a note.
+
+    E.g. ``vendor_toolchains`` builds on the files of ``host_toolchains``.
+    """
+    effective = effective_features(manifest, selected_features)
+    missing = effective - selected_features
+    if missing:
+        pretty = ", ".join(manifest.features[f].label for f in sorted(missing))
+        feat_labels = ", ".join(manifest.features[f].label for f in sorted(selected_features))
+        print(f"  Note: {pretty} required by selected feature(s) [{feat_labels}] — adding.")
+    return effective
 
 
 def _promote_for_features(

@@ -36,6 +36,11 @@ class FeatureConfig:
 
     label: str
     requires: list[str] = field(default_factory=list)
+    # Other features this one needs; selecting it selects them too.
+    requires_features: list[str] = field(default_factory=list)
+    # Keys this feature had before a rename. A marker that records an old key
+    # reads back as this feature.
+    former_names: list[str] = field(default_factory=list)
     files: list[str] = field(default_factory=list)
     directories: list[str] = field(default_factory=list)
     composite_files: list[str] = field(default_factory=list)
@@ -102,6 +107,8 @@ def load_manifest(manifest_path: Path) -> BootstrapManifest:
         features[key] = FeatureConfig(
             label=value["label"],
             requires=value.get("requires", []),
+            requires_features=value.get("requires_features", []),
+            former_names=value.get("former_names", []),
             files=value.get("files", []),
             directories=value.get("directories", []),
             composite_files=value.get("composite_files", []),
@@ -149,8 +156,10 @@ def effective_excluded_files(
     ``[exclude.when_feature_absent]`` group whose feature is not selected. This
     layers a feature condition on top of a file's existing language ownership:
     e.g. ``.pmd.xml`` (a Java file) is dropped unless ``lint`` is selected,
-    so it ships only when Java *and* lint are both on.
+    so it ships only when Java *and* lint are both on. A feature that a
+    selected feature requires counts as selected.
     """
+    selected_features = effective_features(manifest, selected_features)
     excluded = set(manifest.excluded_files)
     for feature, files in manifest.excluded_when_feature_absent.items():
         if feature not in selected_features:
@@ -176,6 +185,21 @@ def all_composite_files(manifest: BootstrapManifest) -> set[str]:
     return files
 
 
+def effective_features(manifest: BootstrapManifest, selected_features: Iterable[str]) -> set[str]:
+    """Return *selected_features* plus every feature they require, transitively."""
+    effective: set[str] = set()
+    pending = list(selected_features)
+    while pending:
+        feat_key = pending.pop()
+        if feat_key in effective:
+            continue
+        effective.add(feat_key)
+        feat = manifest.features.get(feat_key)
+        if feat is not None:
+            pending.extend(feat.requires_features)
+    return effective
+
+
 def effective_languages(
     manifest: BootstrapManifest,
     selected_languages: set[str],
@@ -183,7 +207,7 @@ def effective_languages(
 ) -> set[str]:
     """Return *selected_languages* augmented with languages required by *selected_features*."""
     effective = set(selected_languages)
-    for feat_key in selected_features:
+    for feat_key in effective_features(manifest, selected_features):
         feat = manifest.features.get(feat_key)
         if feat is not None:
             effective.update(feat.requires)
@@ -207,10 +231,10 @@ def resolve_files(
 ) -> ResolvedFiles:
     """Resolve which files to include based on selected languages and features.
 
-    Languages required by selected features are folded into the effective set,
-    so callers do not have to pre-promote them.
+    Features and languages required by selected features are folded into the
+    effective sets, so callers do not have to pre-promote them.
     """
-    selected_features = selected_features or set()
+    selected_features = effective_features(manifest, selected_features or set())
     selected_languages = effective_languages(manifest, selected_languages, selected_features)
 
     excluded = effective_excluded_files(manifest, selected_features)
@@ -322,6 +346,8 @@ def compute_prune_set(
     Pure: returns relative path strings and never touches the filesystem, so the
     caller decides which actually exist before deleting.
     """
+    old_features = effective_features(manifest, old_features)
+    new_features = effective_features(manifest, new_features)
     old = resolve_files(manifest, old_languages, old_features)
     new = resolve_files(manifest, new_languages, new_features)
 
@@ -552,7 +578,8 @@ def read_bootstrap_marker(
     Returns None when the marker is absent or unparseable so the caller can
     treat the repo as un-detected (ask the user) rather than guess. Languages
     and features are intersected with the manifest's known keys, so a stale or
-    hand-edited entry can't smuggle in an unknown owner.
+    hand-edited entry can't smuggle in an unknown owner. A feature recorded
+    under a former name (``former_names``) reads back under its current name.
     """
     path = target_path / BOOTSTRAP_MARKER_FILE
     if not path.is_file():
@@ -563,5 +590,6 @@ def read_bootstrap_marker(
         return None
     module_dir = repo.get("module_dir") or manifest.default_module_dir
     languages = {x for x in repo.get("languages", []) if x in manifest.languages}
-    features = {x for x in repo.get("features", []) if x in manifest.features}
+    renamed = {old: key for key, feat in manifest.features.items() for old in feat.former_names}
+    features = {renamed.get(x, x) for x in repo.get("features", [])} & manifest.features.keys()
     return languages, features, module_dir

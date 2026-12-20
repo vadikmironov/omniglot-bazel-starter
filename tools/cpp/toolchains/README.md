@@ -25,9 +25,16 @@ bazel build --config=gcc_host_debug //modules/cpp_app
 --config=gcc_host        # Use system GCC (non-hermetic)
 --config=clang_host      # Use system Clang (non-hermetic)
 --config=gcc_host_debug  # GCC with toolchain resolution debugging
+```
+<!-- --- BEGIN feature:vendor_toolchains --- -->
+
+The remote pinned compilers below add two configurations:
+
+```bash
 --config=gcc_remote      # Downloaded pinned xPack GCC (non-hermetic linking)
 --config=clang_remote    # Downloaded pinned hermetic-llvm minimal Clang (non-hermetic linking)
 ```
+<!-- --- END feature:vendor_toolchains --- -->
 
 ## Remote pinned compilers
 
@@ -37,6 +44,7 @@ and connects it through the same `toolchain_config.bzl` as the host compilers. T
 have no libc or sysroot, so the compiler compiles and links against the host glibc: pinned
 compiler, host runtime. Use it when the distro compiler is too old, or when downloads must
 come through an artifact proxy.
+<!-- --- BEGIN feature:vendor_toolchains --- -->
 
 The starter declares two instances in `tools/cpp/cpp_segment.MODULE.bazel`, both for Linux
 x86_64:
@@ -45,6 +53,7 @@ x86_64:
 |---|---|---|
 | `remote_xpack_gcc` | `gcc_remote` | [xPack GCC](https://github.com/xpack-dev-tools/gcc-xpack) 15.2.0, links libstdc++ statically |
 | `remote_llvm_clang` | `clang_remote` | [hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm) "minimal" Clang 23.1.2 (~38 MB, also has clang-tidy, clang-format and llvm-cov) |
+<!-- --- END feature:vendor_toolchains --- -->
 
 ### Add your own compiler
 
@@ -135,7 +144,7 @@ consumes the probed values. After upgrading a host compiler, refresh with
 
 The configs above are **non-hermetic examples** — they rely on whatever `gcc`/`clang` is
 installed on the host. For reproducible builds the repo ships two hermetic toolchains, wired
-as core C++ dependencies (not gated behind the `custom_toolchains` feature, so they survive a
+as core C++ dependencies (not gated behind the `host_toolchains` feature, so they survive a
 bootstrap that drops this directory):
 
 - **Hermetic LLVM/Clang** ([toolchains_llvm](https://github.com/bazel-contrib/toolchains_llvm)) —

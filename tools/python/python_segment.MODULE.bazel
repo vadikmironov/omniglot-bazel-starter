@@ -48,7 +48,7 @@ pip.parse(
 )
 use_repo(pip, "omniglot-bazel-starter_pip_dependencies")
 
-# --- BEGIN feature:custom_toolchains ---
+# --- BEGIN feature:host_toolchains ---
 #
 # Local python runtime toolchain (auto-discovered)
 #
@@ -61,7 +61,7 @@ use_repo(pip, "omniglot-bazel-starter_pip_dependencies")
 #
 host_python = use_extension("//tools/python/toolchains:host_python_discovery.bzl", "host_python_discovery")
 use_repo(host_python, "host_python_repo", "host_python_toolchain")
-# --- END feature:custom_toolchains ---
+# --- END feature:host_toolchains ---
 
 #
 # uv toolchain (bundled with rules_python)
