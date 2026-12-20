@@ -6,7 +6,7 @@ Based on the [Bazel C++ Toolchain Tutorial](https://bazel.build/tutorials/ccp-to
 
 ## Quick Start
 
-These toolchains use compilers already installed on your system (`gcc`/`g++` or `clang`/`clang++`).
+These toolchains use compilers already installed on your system (`gcc`/`g++` or `clang`/`clang++`). If the compiler is not installed, the build stops with a message that names it.
 
 ```bash
 # Build with system GCC

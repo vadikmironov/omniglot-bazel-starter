@@ -88,9 +88,9 @@ def _local_sdk(ctx, path):
 # Placeholder BUILD file for a disabled or missing SDK - creates a toolchain
 # that never matches, so resolution falls through to the hermetic SDK.
 _PLACEHOLDER_BUILD_TEMPLATE = """
-# Placeholder: host Go SDK discovery is disabled (USE_HOST_GO_SDK != 1) or no
-# SDK was found. Install one with tools/go/toolchains/host_go_sdk_setup.sh and
-# select it with --config=go_host.
+# Placeholder: host Go SDK discovery is disabled (USE_HOST_GO_SDK != 1).
+# Install an SDK with tools/go/toolchains/host_go_sdk_setup.sh and select it
+# with --config=go_host.
 
 package(default_visibility = ["//visibility:public"])
 
@@ -170,6 +170,15 @@ def _discover_sdk(ctx):
             best, best_version, best_key = realpath, version, key
     return best, best_version
 
+def _unfilled_placeholders(content):
+    """The {name} placeholders still in *content*."""
+    names = []
+    for chunk in content.split("{")[1:]:
+        name, closed, _ = chunk.partition("}")
+        if closed and name.replace("_", "").isalnum():
+            names.append("{" + name + "}")
+    return names
+
 def _sdk_build_file(ctx, platform, version, experiments):
     """Generate BUILD.bazel from rules_go template with @rules_go substitution."""
     ctx.file("ROOT")
@@ -206,6 +215,9 @@ def _sdk_build_file(ctx, platform, version, experiments):
         "{exe}": ".exe" if goos == "windows" else "",
         "{version}": version,
         "{experiments}": repr(experiments),
+        # rules_go's defaults: no FIPS 140 module.
+        "{gofips140}": repr("off"),
+        "{fips_packages}": repr([]),
         "{exec_compatible_with}": repr([
             GOARCH_CONSTRAINTS[goarch],
             GOOS_CONSTRAINTS[goos],
@@ -214,6 +226,11 @@ def _sdk_build_file(ctx, platform, version, experiments):
 
     for key, value in substitutions.items():
         template_content = template_content.replace(key, value)
+    unfilled = _unfilled_placeholders(template_content)
+    if unfilled:
+        fail(("rules_go's SDK BUILD template has placeholders that " +
+              "tools/go/toolchains/host_go_discovery.bzl does not fill: {}. Add them to " +
+              "its substitutions, as rules_go's go/private/sdk.bzl does.").format(", ".join(unfilled)))
 
     # Append native toolchain() declaration for the host platform
     # This allows register_toolchains("@host_go_sdk//:all") to work
@@ -250,12 +267,9 @@ def _host_go_sdk_impl(ctx):
 
     goroot, version = _discover_sdk(ctx)
     if goroot == None:
-        # buildifier: disable=print
-        print("WARNING: no host Go SDK found (searched GOROOT, PATH, {}). ".format(ctx.attr.search_paths) +
-              "Install one with tools/go/toolchains/host_go_sdk_setup.sh; " +
-              "falling back to the hermetic SDK.")
-        ctx.file("BUILD.bazel", _PLACEHOLDER_BUILD_TEMPLATE)
-        return
+        fail(("--config=go_host: no Go SDK found (searched GOROOT, PATH and {}). Install one " +
+              "with `tools/go/toolchains/host_go_sdk_setup.sh --toolchain_root_path ~/.go_sdks`, " +
+              "then build again.").format(", ".join(ctx.attr.search_paths)))
 
     platform = _detect_sdk_platform(ctx, goroot)
     _sdk_build_file(ctx, platform, version, ctx.attr.experiments)

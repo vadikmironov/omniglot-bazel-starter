@@ -9,7 +9,7 @@ Toolchain selection flags:
 
 ## Host JDK
 
-`host_jdk_discovery.bzl` finds the JDKs that are installed on the machine (`JAVA_HOME` and the usual distribution directories) and uses the newest one. The language level stays at the level that the build requests.
+`host_jdk_discovery.bzl` finds the JDKs that are installed on the machine (`JAVA_HOME` and the usual distribution directories) and uses the newest one. The host JDK runs your code and tests. The compiler (JavaBuilder) runs on the hermetic JDK of rules_java, because it needs a newer JDK than many hosts have. The language level stays at the level that the build requests. If no JDK is installed, the build stops with a message that tells you what to do.
 
 ```bash
 bazel build --config=java_host //your:target

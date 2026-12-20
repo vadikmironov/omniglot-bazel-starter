@@ -33,6 +33,9 @@ all_compile_actions = [
 def _impl(ctx):
     drivers = _DRIVERS[ctx.attr.family]
     tool_path_prefix = ctx.attr.tool_bin_dir
+    if not tool_path_prefix:
+        fail(("{} needs {} on PATH, and Bazel did not find it. Install it, then run " +
+              "`bazel fetch --configure --force`.").format(ctx.label, drivers.cxx))
 
     # The builtin include dirs are probed from the compiler at fetch time by
     # //tools/cpp/toolchains:host_cc_discovery.bzl (mirroring rules_cc's
@@ -156,7 +159,8 @@ cc_toolchain_config = rule(
         "tool_bin_dir": attr.string(
             default = "/usr/bin/",
             doc = "Directory (trailing slash) holding the compiler and binutils, " +
-                  "probed from the host by host_cc_discovery.",
+                  "probed from the host by host_cc_discovery. Empty when the " +
+                  "compiler is not installed: using the toolchain then fails.",
         ),
     },
     provides = [CcToolchainConfigInfo],

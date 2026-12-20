@@ -22,7 +22,8 @@ bazel_dep(name = "rules_java", version = "10.0.0")
 # The toolchain is registered on-demand via --extra_toolchains in .bazelrc:
 #   build:java_host --java_runtime_version=local_host_jdk_toolchain
 #   build:java_host --tool_java_runtime_version=local_host_jdk_toolchain
-#   build:java_host --extra_toolchains=@local_host_jdk_toolchain//:all
+#   build:java_host --extra_toolchains=@local_host_jdk_toolchain//:runtime_toolchain_definition
+#   build:java_host --extra_toolchains=@local_host_jdk_toolchain//:bootstrap_runtime_toolchain_definition
 #
 host_jdk_discovery = use_extension("//tools/java/toolchains:host_jdk_discovery.bzl", "host_jdk_discovery")
 use_repo(host_jdk_discovery, "local_host_jdk_toolchain")

@@ -85,18 +85,11 @@ def _host_cc_discovery_impl(repository_ctx):
     gcc_bin, gcc_includes = _probe_one(repository_ctx, "g++")
     clang_bin, clang_includes = _probe_one(repository_ctx, "clang++")
 
-    if gcc_bin == None:
-        # buildifier: disable=print
-        print("WARNING: host g++ not found on PATH; --config=gcc_host will fail until it is installed.")
-    if clang_bin == None:
-        # buildifier: disable=print
-        print("WARNING: host clang++ not found on PATH; --config=clang_host will fail until it is installed.")
-
     repository_ctx.file("BUILD.bazel", "")
     repository_ctx.file("defs.bzl", _DEFS_TEMPLATE.format(
-        gcc_bin = repr(gcc_bin or "/usr/bin/"),
+        gcc_bin = repr(gcc_bin or ""),
         gcc_includes = repr(gcc_includes),
-        clang_bin = repr(clang_bin or "/usr/bin/"),
+        clang_bin = repr(clang_bin or ""),
         clang_includes = repr(clang_includes),
     ))
 
