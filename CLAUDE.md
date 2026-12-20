@@ -31,12 +31,20 @@ bazel build --config=python_host //modules/python_app
 # Java with local host JDK (newest installed JDK)
 bazel build --config=java_host //modules/java_app
 
+# Java with Amazon Corretto JDKs: downloaded (17) or installed locally (17/21/25,
+# via tools/java/toolchains/local_corretto_toolchains_setup.sh)
+bazel build --config=java_17_remote_corretto_jdk //modules/java_app
+bazel build --config=java_17_local_corretto_jdk //modules/java_app
+
 # Go with local host SDK (newest discovered SDK)
 bazel build --config=go_host //modules/go_app
 
 # Python toolchain debugging
 bazel build --config=python_host_debug //modules/python_app
 ```
+
+In a bootstrapped repo, the `*_host` configs come with the `host_toolchains` feature,
+and the Corretto and `*_remote` configs with `vendor_toolchains` (which requires it).
 
 ## Linting and Formatting
 

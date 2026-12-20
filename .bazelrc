@@ -166,7 +166,7 @@ build:gcc_analyzer --config=gcc_hermetic
 build:gcc_analyzer --per_file_copt=modules/.*\.(cc|cpp|cxx|h|hpp)$@-fanalyzer
 # --- END lang:cpp ---
 
-# --- BEGIN feature:custom_toolchains lang:cpp ---
+# --- BEGIN feature:host_toolchains lang:cpp ---
 # Specific build configurations can be selected via --config=value
 
 # GCC (host compiler)
@@ -186,7 +186,9 @@ build:gcc_host --cxxopt=-Wall
 build:clang_host --platforms=//tools/cpp/toolchains:x86_64_linux_platform
 build:clang_host --extra_toolchains=//tools/cpp/toolchains:host_clang_cc_toolchain_for_linux_x86_64
 build:clang_host --cxxopt=-Wall
+# --- END feature:host_toolchains lang:cpp ---
 
+# --- BEGIN feature:vendor_toolchains lang:cpp ---
 # Remote pinned compilers (downloaded on first use, link against the host glibc).
 # The compilers and their pinned versions are in tools/cpp/cpp_segment.MODULE.bazel.
 # To add a compiler of your own, see tools/cpp/toolchains/README.md.
@@ -196,23 +198,23 @@ build:clang_host --cxxopt=-Wall
 build:gcc_remote --platforms=//tools/cpp/toolchains:x86_64_linux_platform
 build:gcc_remote --extra_toolchains=@remote_xpack_gcc//:all
 build:gcc_remote --cxxopt=-Wall
-# --- END feature:custom_toolchains lang:cpp ---
-# --- BEGIN feature:custom_toolchains lang:cpp lang:rust ---
+# --- END feature:vendor_toolchains lang:cpp ---
+# --- BEGIN feature:vendor_toolchains lang:cpp lang:rust ---
 # The toolchain links libstdc++ statically (toolchain_config.bzl), so the same
 # left-to-right archive ordering that gcc_hermetic handles above applies here:
 # repeat the libraries as rustc link-args so they land after a crate's link_deps.
 build:gcc_remote --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-l:libstdc++.a
 build:gcc_remote --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lm
 build:gcc_remote --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lc
-# --- END feature:custom_toolchains lang:cpp lang:rust ---
-# --- BEGIN feature:custom_toolchains lang:cpp ---
+# --- END feature:vendor_toolchains lang:cpp lang:rust ---
+# --- BEGIN feature:vendor_toolchains lang:cpp ---
 
 # Clang (remote hermetic-llvm minimal)
 
 build:clang_remote --platforms=//tools/cpp/toolchains:x86_64_linux_platform
 build:clang_remote --extra_toolchains=@remote_llvm_clang//:all
 build:clang_remote --cxxopt=-Wall
-# --- END feature:custom_toolchains lang:cpp ---
+# --- END feature:vendor_toolchains lang:cpp ---
 
 # --- BEGIN lang:python ---
 ##
@@ -224,7 +226,7 @@ build:clang_remote --cxxopt=-Wall
 build --incompatible_default_to_explicit_init_py
 # --- END lang:python ---
 
-# --- BEGIN feature:custom_toolchains lang:python ---
+# --- BEGIN feature:host_toolchains lang:python ---
 # Host Python toolchain (auto-discovered: newest python3.X on PATH; see
 # tools/python/toolchains/host_python_discovery.bzl)
 
@@ -233,7 +235,7 @@ build:python_host --extra_toolchains=@host_python_toolchain//:all
 build:python_host_debug --subcommands # https://bazel.build/docs/user-manual#subcommands
 build:python_host_debug --toolchain_resolution_debug='@bazel_tools//tools/python:toolchain_type'
 build:python_host_debug --extra_toolchains=@host_python_toolchain//:all
-# --- END feature:custom_toolchains lang:python ---
+# --- END feature:host_toolchains lang:python ---
 
 # --- BEGIN feature:lint ---
 # Lint tests are tagged "lint". Exclude them from the default test set so
@@ -275,7 +277,7 @@ build --java_runtime_version=remotejdk_17
 build --tool_java_runtime_version=remotejdk_17
 # --- END lang:java ---
 
-# --- BEGIN feature:custom_toolchains lang:java ---
+# --- BEGIN feature:host_toolchains lang:java ---
 # Host Java toolchain (auto-discovered: newest installed JDK; see
 # tools/java/toolchains/host_jdk_discovery.bzl). The language level stays the
 # build default (17) — a newer runtime handles older language levels.
@@ -283,8 +285,14 @@ build --tool_java_runtime_version=remotejdk_17
 build:java_host --java_runtime_version=local_host_jdk_toolchain
 build:java_host --tool_java_runtime_version=local_host_jdk_toolchain
 build:java_host --extra_toolchains=@local_host_jdk_toolchain//:all
+# --- END feature:host_toolchains lang:java ---
 
-# Local custom Java toolchain
+# --- BEGIN feature:vendor_toolchains lang:java ---
+# Amazon Corretto JDKs: local (installed by
+# tools/java/toolchains/local_corretto_toolchains_setup.sh) and remote
+# (downloaded on first use; pins in tools/java/toolchains/remote_corretto_toolchains.bzl).
+
+# Local Corretto JDKs
 
 build:java_17_local_corretto_jdk --java_language_version=17
 build:java_17_local_corretto_jdk --tool_java_language_version=17
@@ -308,7 +316,7 @@ build:java_25_local_corretto_jdk --tool_java_language_version=25
 build:java_25_local_corretto_jdk --java_runtime_version=local_corretto_jdk_25
 build:java_25_local_corretto_jdk --tool_java_runtime_version=local_corretto_jdk_25
 
-# Remote custom Java toolchain
+# Remote Corretto JDK
 
 build:java_17_remote_corretto_jdk --java_language_version=17
 build:java_17_remote_corretto_jdk --tool_java_language_version=17
@@ -319,9 +327,9 @@ build:java_17_remote_corretto_jdk --extra_toolchains=@remote_corretto_jdk17_linu
 build:java_17_remote_corretto_jdk --extra_toolchains=@remote_corretto_jdk17_macos_toolchain_config_repo//:all
 build:java_17_remote_corretto_jdk --extra_toolchains=@remote_corretto_jdk17_macos_aarch64_toolchain_config_repo//:all
 build:java_17_remote_corretto_jdk --extra_toolchains=@remote_corretto_jdk17_windows_toolchain_config_repo//:all
-# --- END feature:custom_toolchains lang:java ---
+# --- END feature:vendor_toolchains lang:java ---
 
-# --- BEGIN feature:custom_toolchains lang:go ---
+# --- BEGIN feature:host_toolchains lang:go ---
 ##
 ## Go specific flags
 ##
@@ -329,7 +337,7 @@ build:java_17_remote_corretto_jdk --extra_toolchains=@remote_corretto_jdk17_wind
 # Host Go toolchain (auto-discovered: newest SDK from GOROOT, PATH, or the
 # conventional install roots; see tools/go/toolchains/host_go_discovery.bzl)
 build:go_host --repo_env=USE_HOST_GO_SDK=1
-# --- END feature:custom_toolchains lang:go ---
+# --- END feature:host_toolchains lang:go ---
 
 # --- BEGIN feature:remote_cache ---
 ##

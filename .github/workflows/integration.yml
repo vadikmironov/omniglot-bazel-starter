@@ -37,9 +37,10 @@ jobs:
         --test_timeout=5400
         //tools/bootstrap/tests:test_integration
 
-  # The remote toolchains: pinned downloads that no PR ever exercises, so they
-  # rot from upstream change rather than from our commits — which is exactly
-  # what a time-based trigger is for. The *_host and *_local_corretto configs
+  # The remote toolchains (bootstrap feature vendor_toolchains): pinned
+  # downloads that no PR ever exercises, so they rot from upstream change
+  # rather than from our commits — which is exactly what a time-based trigger
+  # is for. The *_host and *_local_corretto configs
   # are deliberately absent: those resolve against whatever the runner happens
   # to have installed, so a failure would say more about the runner than the
   # repo.

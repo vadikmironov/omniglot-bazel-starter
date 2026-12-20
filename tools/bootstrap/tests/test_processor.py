@@ -251,6 +251,17 @@ class TestMarkerStripping(unittest.TestCase):
         self.assertNotIn("END", result)
         self.assertIn("content", result)
 
+    def test_html_comment_markers_filter_markdown(self) -> None:
+        content = textwrap.dedent("""\
+            # Title
+            <!-- --- BEGIN feature:vendor_toolchains --- -->
+            ## Vendor
+            <!-- --- END feature:vendor_toolchains --- -->
+            tail
+        """)
+        self.assertEqual(filter_sections(content, set(), {"vendor_toolchains"}), "# Title\n## Vendor\ntail\n")
+        self.assertEqual(filter_sections(content, set()), "# Title\ntail\n")
+
     def test_all_marker_variants_stripped(self) -> None:
         content = textwrap.dedent("""\
             # --- BEGIN lang:core ---

@@ -88,6 +88,9 @@ directories = ["tools/js"]
 # of language selection. Each feature may declare:
 #   label             - display name for the CLI checkbox
 #   requires          - list of language keys auto-promoted when selected
+#   requires_features - list of feature keys auto-promoted when selected
+#   former_names      - earlier keys of the feature; a marker that records one
+#                       reads back as this feature
 #   directories       - tool directories copied when feature is selected
 #   files             - individual files copied when feature is selected
 #   language_files    - raw-copy files added when feature AND a language match
@@ -203,16 +206,38 @@ label = "Remote build cache (BuildBuddy)"
 # .bazelrc, the API-key block in user.bazelrc.template, and the README "Remote
 # Cache" section. No `requires` — remote caching is language-agnostic.
 
-[features.custom_toolchains]
-label = "Custom/local toolchains (per selected language)"
-# Owns no files of its own: it gates the non-default (host / local / custom-remote)
-# toolchain wiring that each language ships beyond its hermetic default. No
-# `requires` — it applies to whichever of Python / C++ / Java / Go are selected
-# and is a no-op for Rust (rules_rust has no local toolchain) and for
-# JavaScript/TypeScript (rules_js always supplies Node.js). The per-language
-# `.bazelrc` configs and MODULE-segment registrations are wrapped in
-# `feature:custom_toolchains` markers; the whole `tools/*/toolchains` dirs are
-# dropped via `[exclude.when_feature_absent]` below.
+[features.host_toolchains]
+label = "Host toolchains (the compilers, interpreters and SDKs installed on the machine)"
+# Renamed from custom_toolchains when the vendor toolchains moved out: a marker
+# that records the old name reads back as this feature.
+former_names = ["custom_toolchains"]
+# Gates the toolchains that use what is installed on the host (gcc_host,
+# clang_host, python_host, java_host, go_host) beyond each language's hermetic
+# default. No `requires` — it applies to whichever of Python / C++ / Java / Go
+# are selected and is a no-op for Rust (rules_rust has no local toolchain) and
+# for JavaScript/TypeScript (rules_js always supplies Node.js). The
+# per-language `.bazelrc` configs and MODULE-segment registrations are wrapped
+# in `feature:host_toolchains` markers; the whole `tools/*/toolchains` dirs are
+# dropped via `[exclude.when_feature_absent]` below. The generic
+# remote_cc_toolchain rule in tools/cpp/toolchains stays here; its instances
+# are vendor_toolchains'.
+
+# The READMEs of the toolchain dirs describe host and vendor toolchains, so
+# they are section-filtered (HTML-comment markers) rather than raw copies.
+[features.host_toolchains.composite_language_files]
+cpp = ["tools/cpp/toolchains/README.md"]
+java = ["tools/java/toolchains/README.md"]
+
+[features.vendor_toolchains]
+label = "Vendor toolchains (Amazon Corretto JDKs, downloaded xPack GCC and LLVM Clang)"
+# Builds on the files of host_toolchains: the remote compilers are instances of
+# its remote_cc_toolchain rule and use its toolchain_config.bzl.
+requires_features = ["host_toolchains"]
+# Its files live in the tools/*/toolchains dirs of host_toolchains, so they are
+# dropped one by one via `[exclude.when_feature_absent]` below. Its `.bazelrc`
+# configs (java_*_corretto_jdk, gcc_remote, clang_remote), the Corretto
+# extensions in the java segment and the compiler instances in the cpp segment
+# are wrapped in `feature:vendor_toolchains` markers.
 
 [features.coverage]
 label = "Code coverage (bazel coverage -> LCOV -> genhtml HTML report)"
@@ -330,7 +355,7 @@ files = [
 python = [
     ".ruff.toml",
     "tools/python/pyproject.toml",
-    # Section-filtered so its feature:coverage and feature:custom_toolchains
+    # Section-filtered so its feature:coverage and feature:host_toolchains
     # blocks can be gated by feature selection.
     "tools/python/python_segment.MODULE.bazel",
     # pre-commit itself is installed from the Python .venv, so its hook config
@@ -345,7 +370,8 @@ cpp = [
     ".clang-tidy",
     "tools/cpp/cpp_3rd_party_dependencies.MODULE.bazel",
     # Section-filtered so its host gcc/clang register_toolchains block can be
-    # gated behind feature:custom_toolchains (the rules_cc dep stays).
+    # gated behind feature:host_toolchains, and its downloaded compilers behind
+    # feature:vendor_toolchains (the rules_cc dep stays).
     "tools/cpp/cpp_segment.MODULE.bazel",
 ]
 rust = [
@@ -438,16 +464,25 @@ lint = [
     ".pmd.xml",
     ".spotbugs-exclude.xml",
 ]
-# Each tools/<lang>/toolchains dir holds only the language's custom/local
-# toolchain examples (host gcc/clang, local Go SDK, local + remote Corretto),
-# so the whole dir is dropped when custom_toolchains is off. The matching
-# .bazelrc configs and MODULE-segment registrations are gated by
-# feature:custom_toolchains markers, so nothing references the dropped dirs.
-custom_toolchains = [
+# Each tools/<lang>/toolchains dir holds only the language's non-default
+# toolchains (host gcc/clang, host Python, host JDK, local Go SDK, and the
+# vendor files below), so the whole dir is dropped when host_toolchains is off.
+# The matching .bazelrc configs and MODULE-segment registrations are gated by
+# feature:host_toolchains markers, so nothing references the dropped dirs.
+host_toolchains = [
     "tools/cpp/toolchains",
     "tools/go/toolchains",
     "tools/java/toolchains",
     "tools/python/toolchains",
+]
+# The vendor files share the dirs above, so they are dropped one by one when
+# vendor_toolchains is off. Their .bazelrc configs and MODULE-segment
+# extensions are gated by feature:vendor_toolchains markers.
+vendor_toolchains = [
+    "tools/java/toolchains/local_corretto_toolchains.bzl",
+    "tools/java/toolchains/local_corretto_toolchains_setup.ps1",
+    "tools/java/toolchains/local_corretto_toolchains_setup.sh",
+    "tools/java/toolchains/remote_corretto_toolchains.bzl",
 ]
 
 # ---------------------------------------------------------------------------

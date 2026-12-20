@@ -897,6 +897,30 @@ class TestComputePruneSet(_ScaffoldHarness):
         prune = compute_prune_set(self.manifest, {"js"}, {"electron"}, {"js"}, set())
         self.assertEqual(prune, {"tools/electron"})
 
+    def test_remove_vendor_toolchains_prunes_only_its_files(self) -> None:
+        prune = compute_prune_set(
+            self.manifest,
+            {"java", "cpp"},
+            {"host_toolchains", "vendor_toolchains"},
+            {"java", "cpp"},
+            {"host_toolchains"},
+        )
+        self.assertEqual(
+            prune,
+            {
+                "tools/java/toolchains/local_corretto_toolchains.bzl",
+                "tools/java/toolchains/local_corretto_toolchains_setup.ps1",
+                "tools/java/toolchains/local_corretto_toolchains_setup.sh",
+                "tools/java/toolchains/remote_corretto_toolchains.bzl",
+            },
+        )
+
+    def test_host_toolchains_are_not_pruned_while_vendor_requires_them(self) -> None:
+        prune = compute_prune_set(
+            self.manifest, {"java"}, {"host_toolchains", "vendor_toolchains"}, {"java"}, {"vendor_toolchains"}
+        )
+        self.assertEqual(prune, set())
+
     def test_js_is_not_pruned_while_electron_requires_it(self) -> None:
         """Unchecking js with electron still selected removes nothing: the
         feature keeps the language in, as lint does for go."""
@@ -1073,6 +1097,16 @@ class TestBootstrapMarker(_ScaffoldHarness):
         self.assertEqual(languages, {"python"})
         self.assertEqual(features, {"lint"})
 
+    def test_read_marker_maps_a_former_feature_name(self) -> None:
+        """custom_toolchains was renamed to host_toolchains; vendor_toolchains is
+        a new feature, so the old name brings only the host toolchains."""
+        target = self._fresh_target()
+        (target / BOOTSTRAP_MARKER_FILE).write_text(
+            '[repo]\nmodule_dir = "m"\nlanguages = ["java"]\nfeatures = ["custom_toolchains", "lint"]\n'
+        )
+        _, features, _ = read_bootstrap_marker(target, self.manifest) or (None, None, None)
+        self.assertEqual(features, {"host_toolchains", "lint"})
+
     def test_read_marker_absent_or_malformed_is_none(self) -> None:
         target = self._fresh_target()
         self.assertIsNone(read_bootstrap_marker(target, self.manifest))
@@ -1209,6 +1243,43 @@ class TestOrphans(_ScaffoldHarness):
         orphans = self._scaffold_into(target, {"python"}).orphans  # rust dropped, nothing pruned
         self.assertIn("tools/rust/Cargo.toml", orphans)
         self.assertFalse(any(rel.startswith("tools/python/") for rel in orphans))
+
+    def test_vendor_files_of_a_custom_toolchains_repo_become_orphans(self) -> None:
+        """A repo bootstrapped when custom_toolchains also had the vendor
+        toolchains re-bootstraps as host_toolchains only: the vendor files stay
+        as they are on disk, and --prune can delete them."""
+        target = self._fresh_target()
+        langs = {"java", "cpp"}
+        self._scaffold_into(target, langs, features={"vendor_toolchains"})
+        # Turn it into the marker of the old starter, which knew one feature only.
+        write_bootstrap_marker(target, "modules", langs, {"custom_toolchains"}, files=read_bootstrap_inventory(target))
+        edited = target / "tools/java/toolchains/remote_corretto_toolchains.bzl"
+        edited.write_text(edited.read_text() + "# my pin\n")
+
+        detected = detect_repo(target, self.manifest)
+        if detected is None:
+            self.fail("expected detect_repo to recognize the scaffolded repo")
+        self.assertEqual(detected.features, {"host_toolchains"})
+        self.assertEqual(compute_prune_set(self.manifest, langs, detected.features, langs, detected.features), set())
+
+        result = self._scaffold_into(target, langs, features=detected.features)
+        vendor_files = {
+            "tools/java/toolchains/local_corretto_toolchains.bzl",
+            "tools/java/toolchains/local_corretto_toolchains_setup.ps1",
+            "tools/java/toolchains/local_corretto_toolchains_setup.sh",
+            "tools/java/toolchains/remote_corretto_toolchains.bzl",
+        }
+        self.assertEqual(set(result.orphans), vendor_files)
+        self.assertTrue(edited.read_text().endswith("# my pin\n"), "an orphan must not be rewritten")
+        rel = edited.relative_to(target).as_posix()
+        self.assertEqual(orphan_status(target, rel, result.orphans[rel]), "modified locally")
+        self.assertNotIn("corretto", (target / ".bazelrc").read_text())
+        self.assertNotIn("corretto", (target / "tools/java/java_segment.MODULE.bazel").read_text())
+
+        removed = prune_orphans(target, prunable_orphans(result.orphans, [], include_unverified=False))
+        self.assertEqual(set(removed), vendor_files)
+        self.assertTrue((target / "tools/java/toolchains/host_jdk_discovery.bzl").is_file())
+        self.assertEqual(self._scaffold_into(target, langs, features=detected.features).orphans, {})
 
     def test_prune_spares_what_the_user_just_declined_to_delete(self) -> None:
         paths = ["tools/rust/Cargo.toml", "tools/rust/sub/x.bzl", "tools/rusty.bzl", ".rustfmt.toml", "old.patch"]

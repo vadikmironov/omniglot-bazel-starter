@@ -7,6 +7,7 @@ from pathlib import Path
 from bootstrap.manifest import (
     BootstrapManifest,
     effective_excluded_files,
+    effective_features,
     effective_languages,
     feature_npm_packages,
     load_manifest,
@@ -212,22 +213,82 @@ class TestLoadManifest(unittest.TestCase):
         self.assertNotIn(".clippy.toml", absent["lint"])
         self.assertNotIn("ty.toml", absent["lint"])
 
-    def test_custom_toolchains_feature(self) -> None:
-        """The custom_toolchains feature exists, requires no language, and drops
-        the three per-language toolchain dirs when absent."""
-        self.assertIn("custom_toolchains", self.manifest.features)
-        feat = self.manifest.features["custom_toolchains"]
+    def test_host_toolchains_feature(self) -> None:
+        """The host_toolchains feature exists, requires no language, and drops
+        the per-language toolchain dirs when absent."""
+        self.assertIn("host_toolchains", self.manifest.features)
+        self.assertNotIn("custom_toolchains", self.manifest.features)
+        feat = self.manifest.features["host_toolchains"]
         self.assertEqual(feat.requires, [])
-        # No owned files/dirs/composites — it gates via markers + excludes only.
+        self.assertEqual(feat.former_names, ["custom_toolchains"])
+        # No owned dirs or plain files — it gates via markers + excludes, plus
+        # the section-filtered READMEs of the dirs it ships.
         self.assertEqual(feat.directories, [])
         self.assertEqual(feat.files, [])
         self.assertEqual(feat.composite_files, [])
+        self.assertEqual(
+            feat.composite_language_files,
+            {"cpp": ["tools/cpp/toolchains/README.md"], "java": ["tools/java/toolchains/README.md"]},
+        )
         absent = self.manifest.excluded_when_feature_absent
-        self.assertIn("custom_toolchains", absent)
-        for d in ("tools/cpp/toolchains", "tools/go/toolchains", "tools/java/toolchains"):
-            self.assertIn(d, absent["custom_toolchains"])
+        self.assertIn("host_toolchains", absent)
+        for d in ("tools/cpp/toolchains", "tools/go/toolchains", "tools/java/toolchains", "tools/python/toolchains"):
+            self.assertIn(d, absent["host_toolchains"])
         # cpp_segment is section-filtered so its host register block can be gated.
         self.assertIn("tools/cpp/cpp_segment.MODULE.bazel", self.manifest.composite_language_files.get("cpp", []))
+
+    def test_vendor_toolchains_feature(self) -> None:
+        """vendor_toolchains requires host_toolchains and drops its own files, one
+        by one, from the dirs that host_toolchains ships."""
+        feat = self.manifest.features["vendor_toolchains"]
+        self.assertEqual(feat.requires, [])
+        self.assertEqual(feat.requires_features, ["host_toolchains"])
+        absent = self.manifest.excluded_when_feature_absent["vendor_toolchains"]
+        self.assertEqual(
+            sorted(absent),
+            [
+                "tools/java/toolchains/local_corretto_toolchains.bzl",
+                "tools/java/toolchains/local_corretto_toolchains_setup.ps1",
+                "tools/java/toolchains/local_corretto_toolchains_setup.sh",
+                "tools/java/toolchains/remote_corretto_toolchains.bzl",
+            ],
+        )
+
+    def test_feature_references_are_consistent(self) -> None:
+        """requires_features names real features; a former name is not a current
+        key and belongs to one feature only."""
+        former: list[str] = []
+        for key, feat in self.manifest.features.items():
+            for req in feat.requires_features:
+                self.assertIn(req, self.manifest.features, f"{key} requires unknown feature {req}")
+            former.extend(feat.former_names)
+        self.assertEqual(len(former), len(set(former)))
+        self.assertFalse(set(former) & self.manifest.features.keys())
+
+    def test_effective_features_adds_required_features(self) -> None:
+        self.assertEqual(effective_features(self.manifest, set()), set())
+        self.assertEqual(effective_features(self.manifest, {"host_toolchains"}), {"host_toolchains"})
+        self.assertEqual(
+            effective_features(self.manifest, {"vendor_toolchains", "lint"}),
+            {"vendor_toolchains", "host_toolchains", "lint"},
+        )
+
+    def test_vendor_toolchains_selection(self) -> None:
+        """vendor_toolchains alone resolves like host + vendor: the toolchain dirs
+        ship with the vendor files in them; host alone leaves the vendor files out."""
+        vendor = resolve_files(self.manifest, {"java", "cpp"}, {"vendor_toolchains"})
+        both = resolve_files(self.manifest, {"java", "cpp"}, {"host_toolchains", "vendor_toolchains"})
+        self.assertEqual(vendor, both)
+        self.assertIn("tools/java/toolchains/README.md", vendor.composite)
+        self.assertIn("tools/cpp/toolchains/README.md", vendor.composite)
+
+        excluded_host = effective_excluded_files(self.manifest, {"host_toolchains"})
+        excluded_vendor = effective_excluded_files(self.manifest, {"vendor_toolchains"})
+        excluded_both = effective_excluded_files(self.manifest, {"host_toolchains", "vendor_toolchains"})
+        self.assertNotIn("tools/java/toolchains", excluded_host)
+        self.assertIn("tools/java/toolchains/remote_corretto_toolchains.bzl", excluded_host)
+        self.assertNotIn("tools/java/toolchains/remote_corretto_toolchains.bzl", excluded_both)
+        self.assertEqual(excluded_vendor - excluded_both, set())
 
     def test_profiling_feature(self) -> None:
         """The profiling feature owns the runner and requires its toolchains:
@@ -577,14 +638,14 @@ class TestResolveFiles(unittest.TestCase):
         for lang in ALL_LANGUAGES:
             self.assertIn("tools/setup", resolve_files(self.manifest, {lang}).directories)
 
-    def test_effective_excluded_custom_toolchains(self) -> None:
-        """The per-language toolchain dirs are excluded without custom_toolchains,
+    def test_effective_excluded_host_toolchains(self) -> None:
+        """The per-language toolchain dirs are excluded without host_toolchains,
         kept with it."""
         dirs = ("tools/cpp/toolchains", "tools/go/toolchains", "tools/java/toolchains")
         without = effective_excluded_files(self.manifest, set())
         for d in dirs:
             self.assertIn(d, without)
-        with_ct = effective_excluded_files(self.manifest, {"custom_toolchains"})
+        with_ct = effective_excluded_files(self.manifest, {"host_toolchains"})
         for d in dirs:
             self.assertNotIn(d, with_ct)
 

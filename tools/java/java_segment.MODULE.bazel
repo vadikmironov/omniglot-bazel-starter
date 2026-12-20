@@ -8,7 +8,7 @@
 #
 bazel_dep(name = "rules_java", version = "10.0.0")
 
-# --- BEGIN feature:custom_toolchains ---
+# --- BEGIN feature:host_toolchains ---
 #
 # System-installed JDK configuration (auto-discovered)
 #
@@ -26,7 +26,9 @@ bazel_dep(name = "rules_java", version = "10.0.0")
 #
 host_jdk_discovery = use_extension("//tools/java/toolchains:host_jdk_discovery.bzl", "host_jdk_discovery")
 use_repo(host_jdk_discovery, "local_host_jdk_toolchain")
+# --- END feature:host_toolchains ---
 
+# --- BEGIN feature:vendor_toolchains ---
 #
 # Local Corretto JDK configuration
 #
@@ -41,7 +43,7 @@ use_repo(host_jdk_discovery, "local_host_jdk_toolchain")
 #
 # Setup: Run //tools/java/toolchains/local_corretto_toolchains_setup.sh
 # with --toolchain_root_path argument to download and install Corretto JDKs
-# (e.g., --toolchain_root_path=/opt/corretto_jdks)
+# (e.g., --toolchain_root_path ~/.corretto_jdks, the base path configured below)
 #
 # Usage in .bazelrc:
 #   build:java_17_local --java_runtime_version=local_corretto_jdk17
@@ -179,7 +181,7 @@ use_repo(
     "remote_corretto_jdk25_windows",
     "remote_corretto_jdk25_windows_toolchain_config_repo",
 )
-# --- END feature:custom_toolchains ---
+# --- END feature:vendor_toolchains ---
 
 #
 # rules_jvm_external block

@@ -52,7 +52,7 @@ go_sdk.nogo(
 )
 # --- END feature:lint ---
 
-# --- BEGIN feature:custom_toolchains ---
+# --- BEGIN feature:host_toolchains ---
 #
 # Host Go SDK (auto-discovered)
 #
@@ -76,7 +76,7 @@ use_repo(host_go_discovery, "host_go_sdk")
 # Register the host SDK toolchain; when discovery is disabled or finds nothing,
 # the toolchain has incompatible constraints and won't match.
 register_toolchains("@host_go_sdk//:all")
-# --- END feature:custom_toolchains ---
+# --- END feature:host_toolchains ---
 
 #
 # Go external dependencies
@@ -98,12 +98,12 @@ register_toolchains("@host_go_sdk//:all")
 #
 # These commands will automatically update go.mod, go.sum, and run 'bazel mod tidy'
 # to update the use_repo() statements below.
-# --- BEGIN feature:custom_toolchains ---
+# --- BEGIN feature:host_toolchains ---
 #
 # By default, these commands use the remote SDK from rules_go. To use a custom
 # toolchain (e.g., the discovered host SDK), pass the corresponding --config flag from .bazelrc:
 #   bazel run --config=go_host @rules_go//go -- get github.com/some/pkg
-# --- END feature:custom_toolchains ---
+# --- END feature:host_toolchains ---
 #
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
