@@ -8,19 +8,11 @@ load("@bazel_tools//tools/cpp:cc_toolchain_config_lib.bzl", "feature", "flag_gro
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/toolchains:cc_toolchain_config_info.bzl", "CcToolchainConfigInfo")
 
-GCC_HOST_LOCAL = "gcc_host_local"
-CLANG_HOST_LOCAL = "clang_host_local"
-
-# Remote flavours: the same host-linked toolchains, but driven by a pinned
-# compiler downloaded by remote_cc_toolchains.bzl instead of whatever the
-# distro ships.
-GCC_REMOTE_XPACK = "gcc_remote_xpack"
-CLANG_REMOTE_LLVM = "clang_remote_llvm"
-
-_GCC_FLAVOURS = [GCC_HOST_LOCAL, GCC_REMOTE_XPACK]
-_CLANG_FLAVOURS = [CLANG_HOST_LOCAL, CLANG_REMOTE_LLVM]
-
-_KNOWN_FLAVOURS = _GCC_FLAVOURS + _CLANG_FLAVOURS
+# Compiler driver names per family; the binutils share the same bin dir.
+_DRIVERS = {
+    "clang": struct(c = "clang", cxx = "clang++"),
+    "gcc": struct(c = "gcc", cxx = "g++"),
+}
 
 all_link_actions = [
     ACTION_NAMES.cpp_link_executable,
@@ -39,63 +31,29 @@ all_compile_actions = [
 ]
 
 def _impl(ctx):
-    if ctx.attr.compiler_flavour_name not in _KNOWN_FLAVOURS:
-        fail("compiler_flavour_name must be one of %s." % _KNOWN_FLAVOURS)
-
+    drivers = _DRIVERS[ctx.attr.family]
     tool_path_prefix = ctx.attr.tool_bin_dir
 
-    tool_paths = []
-
-    # The builtin include dirs are probed from the installed compiler at fetch
-    # time by //tools/cpp/toolchains:host_cc_discovery.bzl (mirroring rules_cc's
+    # The builtin include dirs are probed from the compiler at fetch time by
+    # //tools/cpp/toolchains:host_cc_discovery.bzl (mirroring rules_cc's
     # unix_cc_configure.bzl) and passed in via builtin_include_directories, so
-    # the toolchain adapts to whatever gcc/clang version is on the host instead
+    # the toolchain adapts to whatever gcc/clang version is installed instead
     # of hardcoding version-specific paths.
     builtin_include_directories = ctx.attr.builtin_include_directories
 
-    link_libs = []
-
-    if ctx.attr.compiler_flavour_name in _GCC_FLAVOURS:
-        tool_paths = [
-            tool_path(name = "ar", path = tool_path_prefix + "ar"),
-            tool_path(name = "compat-ld", path = tool_path_prefix + "ld"),
-            tool_path(name = "cpp", path = tool_path_prefix + "g++"),
-            tool_path(name = "dwp", path = tool_path_prefix + "dwp"),
-            tool_path(name = "gcc", path = tool_path_prefix + "gcc"),
-            tool_path(name = "gcov", path = tool_path_prefix + "gcov"),
-            tool_path(name = "ld", path = tool_path_prefix + "ld"),
-            tool_path(name = "nm", path = tool_path_prefix + "nm"),
-            tool_path(name = "objcopy", path = tool_path_prefix + "objcopy"),
-            tool_path(name = "objdump", path = tool_path_prefix + "objdump"),
-            tool_path(name = "strip", path = tool_path_prefix + "strip"),
-        ]
-
-        # xPack's libstdc++ headers are newer than the distro's runtime .so, so
-        # the remote flavour links its libstdc++ statically to avoid GLIBCXX
-        # version errors at runtime (same trick as gcc_hermetic in .bazelrc).
-        if ctx.attr.compiler_flavour_name == GCC_REMOTE_XPACK:
-            link_libs = ["-l:libstdc++.a", "-lm"]
-        else:
-            link_libs = ["-lstdc++", "-lm"]
-    elif ctx.attr.compiler_flavour_name in _CLANG_FLAVOURS:
-        tool_paths = [
-            tool_path(name = "ar", path = tool_path_prefix + "ar"),
-            tool_path(name = "compat-ld", path = tool_path_prefix + "ld"),
-            tool_path(name = "cpp", path = tool_path_prefix + "clang++"),
-            tool_path(name = "dwp", path = tool_path_prefix + "dwp"),
-            tool_path(name = "gcc", path = tool_path_prefix + "clang"),
-            tool_path(name = "gcov", path = tool_path_prefix + "gcov"),
-            tool_path(name = "ld", path = tool_path_prefix + "ld"),
-            tool_path(name = "nm", path = tool_path_prefix + "nm"),
-            tool_path(name = "objcopy", path = tool_path_prefix + "objcopy"),
-            tool_path(name = "objdump", path = tool_path_prefix + "objdump"),
-            tool_path(name = "strip", path = tool_path_prefix + "strip"),
-        ]
-        link_libs = ["-lstdc++", "-lm"]
-        #link_libs = ["-lc++", "-lm", ]
-
-    else:
-        fail("Unable to create tool_paths/builtin include lists for unknown compiler flavour.")
+    tool_paths = [
+        tool_path(name = "ar", path = tool_path_prefix + "ar"),
+        tool_path(name = "compat-ld", path = tool_path_prefix + "ld"),
+        tool_path(name = "cpp", path = tool_path_prefix + drivers.cxx),
+        tool_path(name = "dwp", path = tool_path_prefix + "dwp"),
+        tool_path(name = "gcc", path = tool_path_prefix + drivers.c),
+        tool_path(name = "gcov", path = tool_path_prefix + "gcov"),
+        tool_path(name = "ld", path = tool_path_prefix + "ld"),
+        tool_path(name = "nm", path = tool_path_prefix + "nm"),
+        tool_path(name = "objcopy", path = tool_path_prefix + "objcopy"),
+        tool_path(name = "objdump", path = tool_path_prefix + "objdump"),
+        tool_path(name = "strip", path = tool_path_prefix + "strip"),
+    ]
 
     features = [
         # Bazel only sets the `pic` build variable -- and so only expands the
@@ -112,7 +70,7 @@ def _impl(ctx):
                     actions = all_link_actions,
                     flag_groups = ([
                         flag_group(
-                            flags = link_libs,
+                            flags = ctx.attr.link_flags + ctx.attr.link_libs,
                         ),
                     ]),
                 ),
@@ -139,6 +97,17 @@ def _impl(ctx):
             ],
         ),
     ]
+    if ctx.attr.compile_flags:
+        features.append(feature(
+            name = "default_compile_flags",
+            enabled = True,
+            flag_sets = [
+                flag_set(
+                    actions = all_compile_actions,
+                    flag_groups = [flag_group(flags = ctx.attr.compile_flags)],
+                ),
+            ],
+        ))
 
     return cc_common.create_cc_toolchain_config_info(
         ctx = ctx,
@@ -158,18 +127,36 @@ def _impl(ctx):
 cc_toolchain_config = rule(
     implementation = _impl,
     attrs = {
+        "builtin_include_directories": attr.string_list(
+            doc = "Compiler builtin include search dirs, probed by host_cc_discovery.bzl " +
+                  "(or remote_cc_toolchains.bzl). Empty means the compiler was not found " +
+                  "at fetch time.",
+        ),
+        "compile_flags": attr.string_list(
+            doc = "Flags added to every compile action, e.g. `--gcc-toolchain=<dir>`.",
+        ),
         "compiler_flavour_name": attr.string(
             mandatory = True,
-            doc = "A flavour name for the compiler, e.g. 'gcc', 'clang'.",
+            doc = "A free-form name for the toolchain, used as its identifier, " +
+                  "`compiler` and `target_cpu`, e.g. 'gcc_host_local'.",
+        ),
+        "family": attr.string(
+            mandatory = True,
+            values = _DRIVERS.keys(),
+            doc = "Compiler family: selects the driver names (gcc/g++ or clang/clang++).",
+        ),
+        "link_flags": attr.string_list(
+            doc = "Flags added to every link action, before link_libs.",
+        ),
+        "link_libs": attr.string_list(
+            default = ["-lstdc++", "-lm"],
+            doc = "Libraries added to every link action, e.g. `-l:libstdc++.a` for a " +
+                  "static libstdc++.",
         ),
         "tool_bin_dir": attr.string(
             default = "/usr/bin/",
             doc = "Directory (trailing slash) holding the compiler and binutils, " +
                   "probed from the host by host_cc_discovery.",
-        ),
-        "builtin_include_directories": attr.string_list(
-            doc = "Compiler builtin include search dirs, probed from the host by " +
-                  "host_cc_discovery. Empty means the compiler was not found at fetch time.",
         ),
     },
     provides = [CcToolchainConfigInfo],

@@ -1,84 +1,37 @@
-"""Repository rule for remote (downloaded) C++ compilers, remote-corretto
-style: a pinned vendor archive is fetched with SHA256 verification the first
-time its `--config` is used, and wired through the same cc_toolchain_config as
-the host compilers. Like the *_host flavours these compile and link against the
-host glibc (the archives ship no libc/sysroot), so they are "pinned host
-compilers", not hermetic toolchains — useful when the distro compiler is too
-old or when vendor downloads must flow through an artifact proxy.
+"""Repository rule for a downloaded ("remote") C++ compiler.
 
-Vendors:
-- gcc_remote_xpack: xPack GCC (relocatable GCC + binutils).
-  https://github.com/xpack-dev-tools/gcc-xpack/releases
-- clang_remote_llvm: hermeticbuild/hermetic-llvm "minimal" archive (a single
-  static-musl multiplexed binary providing clang/lld/clang-tidy/clang-format
-  and the llvm- binutils, ~38 MB).
-  https://github.com/hermeticbuild/hermetic-llvm/releases
+One instance downloads a pinned compiler archive with SHA256 verification, and
+optional companion archives into sub directories of the same repo. It probes
+the compiler's builtin include dirs and wires it through the same
+cc_toolchain_config as the host compilers. The archives ship no libc or
+sysroot, so the compiler compiles and links against the host glibc: a pinned
+host compiler, not a hermetic toolchain.
 
-Fully hermetic upgrades of the same vendors exist and are the intended end
-state once mature: the `llvm` BCR module (hermetic-llvm's zero-sysroot
-cc_toolchain, which builds libc++/compiler-rt/libc stubs from source) is a
-viable replacement for the ~50x larger toolchains_llvm distribution, pending
-upstream `bazel coverage` support (hermeticbuild/hermetic-llvm#675); xPack GCC
-could likewise be hardened by pairing it with a minimal downloaded sysroot.
+Declare instances in a *.MODULE.bazel segment and select one with
+`--extra_toolchains=@<name>//:all`; the archives are downloaded only then.
+README.md has the pattern and the instances the starter ships.
 
-The builtin include dirs are probed from the downloaded compiler at fetch time
-(shared logic with host_cc_discovery.bzl); refresh after host header changes
-with `bazel fetch --configure --force`.
+The include dirs are probed at fetch time (shared logic with
+host_cc_discovery.bzl, with the instance's copts); refresh after host header
+changes with `bazel fetch --configure --force`.
 """
 
 load(":host_cc_discovery.bzl", "EXTRA_INCLUDE_DIRS", "probe_include_dirs")
 
-_SPECS = {
-    "gcc_remote_xpack": struct(
-        cxx_driver = "g++",
-        # Full binutils are shipped under the same bin/, nothing to add.
-        symlinks = {},
-        archives = {
-            "amd64": struct(
-                url = "https://github.com/xpack-dev-tools/gcc-xpack/releases/download/v15.2.0-1/xpack-gcc-15.2.0-1-linux-x64.tar.gz",
-                sha256 = "f6dcc3815299a23b2b4372223c4ca5f1b5a0543ed097d57eb67e0753b7c484e0",
-                strip_prefix = "xpack-gcc-15.2.0-1",
-            ),
-            "arm64": struct(
-                url = "https://github.com/xpack-dev-tools/gcc-xpack/releases/download/v15.2.0-1/xpack-gcc-15.2.0-1-linux-arm64.tar.gz",
-                sha256 = "8d6e78782994ffdfdabbc8f485bc98d817d17b1f9c12e4163c7d6c50d4a16912",
-                strip_prefix = "xpack-gcc-15.2.0-1",
-            ),
-        },
-    ),
-    "clang_remote_llvm": struct(
-        cxx_driver = "clang++",
-        # The archive only ships llvm-prefixed binutils; the toolchain config
-        # tool_paths expect the classic names. ld -> ld.lld makes the clang
-        # driver link with the bundled lld instead of hunting for a host ld.
-        symlinks = {
-            "ar": "llvm-ar",
-            "dwp": "llvm-dwp",
-            "ld": "ld.lld",
-            "nm": "llvm-nm",
-            "objcopy": "llvm-objcopy",
-            "objdump": "llvm-objdump",
-            "strip": "llvm-strip",
-        },
-        archives = {
-            "amd64": struct(
-                url = "https://github.com/hermeticbuild/hermetic-llvm/releases/download/llvm-23.1.2-1/llvm-toolchain-minimal-23.1.2-linux-amd64-musl.tar.zst",
-                sha256 = "9b8c7a406b4aa4f674ddae7c95c78a45803a73540afe98f34d34e7d150632502",
-                strip_prefix = "",
-            ),
-            "arm64": struct(
-                url = "https://github.com/hermeticbuild/hermetic-llvm/releases/download/llvm-23.1.2-1/llvm-toolchain-minimal-23.1.2-linux-arm64-musl.tar.zst",
-                sha256 = "fddb1f0fa724bbfc15b5f748b77b5925380509e63cf4c8c3f2557f018485bd97",
-                strip_prefix = "",
-            ),
-        },
-    ),
+_CXX_DRIVERS = {
+    "clang": "clang++",
+    "gcc": "g++",
 }
 
 _ARCH_TO_CPU_CONSTRAINT = {
     "amd64": "x86_64",
     "arm64": "aarch64",
 }
+
+# The main archive is extracted here; extra archives go to <repo>/<name>.
+_MAIN_DIR = "dist"
+
+_ARCHIVE_PLACEHOLDER = "{archive:"
 
 # The generated repo must load toolchain_config.bzl from the main repo by its
 # canonical name — apparent names don't resolve from inside the generated repo.
@@ -93,8 +46,12 @@ filegroup(name = "empty")
 cc_toolchain_config(
     name = "toolchain_config",
     builtin_include_directories = {include_dirs},
-    compiler_flavour_name = "{flavour}",
-    tool_bin_dir = "{tool_bin_dir}",
+    compile_flags = {compile_flags},
+    compiler_flavour_name = {name},
+    family = {family},
+    link_flags = {link_flags},
+    link_libs = {link_libs},
+    tool_bin_dir = {tool_bin_dir},
 )
 
 cc_toolchain(
@@ -107,7 +64,7 @@ cc_toolchain(
     strip_files = ":empty",
     supports_param_files = 0,
     toolchain_config = ":toolchain_config",
-    toolchain_identifier = "{flavour}_toolchain",
+    toolchain_identifier = {identifier},
 )
 
 toolchain(
@@ -132,35 +89,89 @@ def _normalize_arch(os_arch):
         return "arm64"
     return os_arch
 
+def _parse_extra_archive(name, entries):
+    """Turns ["url=...", "sha256=...", "strip_prefix=..."] into a struct."""
+    if not name or "/" in name or name.startswith(".") or name in (_MAIN_DIR, "BUILD.bazel"):
+        fail("extra_archives: {} is not a valid sub directory name.".format(repr(name)))
+    urls = []
+    values = {"sha256": "", "strip_prefix": ""}
+    for entry in entries:
+        key, sep, value = entry.partition("=")
+        if sep and key == "url":
+            urls.append(value)
+        elif sep and key in values:
+            values[key] = value
+        else:
+            fail("extra_archives[{}]: {} is not url=, sha256= or strip_prefix=.".format(
+                repr(name),
+                repr(entry),
+            ))
+    if not urls or not values["sha256"]:
+        fail("extra_archives[{}] needs at least one url= and a sha256=.".format(repr(name)))
+    return struct(urls = urls, sha256 = values["sha256"], strip_prefix = values["strip_prefix"])
+
+def _expand(value, repo_dir, archive_dirs):
+    """Replaces {repo} and {archive:<name>} with absolute paths in the repo."""
+    value = value.replace("{repo}", repo_dir)
+    expanded = ""
+    rest = value
+    for _ in range(value.count(_ARCHIVE_PLACEHOLDER)):
+        start = rest.find(_ARCHIVE_PLACEHOLDER)
+        end = rest.find("}", start)
+        if end < 0:
+            fail("{} has an unterminated {{archive:...}}.".format(repr(value)))
+        name = rest[start + len(_ARCHIVE_PLACEHOLDER):end]
+        if name not in archive_dirs:
+            fail("{} names archive {}, but extra_archives has only {}.".format(
+                repr(value),
+                repr(name),
+                sorted(archive_dirs.keys()),
+            ))
+        expanded += rest[:start] + archive_dirs[name]
+        rest = rest[end + 1:]
+    return expanded + rest
+
 def _remote_cc_toolchain_impl(ctx):
-    spec = _SPECS[ctx.attr.flavour]
+    name = ctx.original_name
     if ctx.os.name != "linux":
-        fail("remote cc toolchain {} supports Linux only (host os: {}).".format(
-            ctx.attr.flavour,
-            ctx.os.name,
-        ))
+        fail("remote cc toolchain {} supports Linux only (host os: {}).".format(name, ctx.os.name))
     arch = _normalize_arch(ctx.os.arch)
-    if arch not in spec.archives:
-        fail("remote cc toolchain {} has no archive for host arch {}.".format(
-            ctx.attr.flavour,
-            arch,
-        ))
-    archive = spec.archives[arch]
+    if arch not in _ARCH_TO_CPU_CONSTRAINT:
+        fail("remote cc toolchain {}: unsupported host arch {}.".format(name, arch))
+
+    # Parse every extra archive before the first download, so a typo fails fast.
+    extras = {
+        archive_name: _parse_extra_archive(archive_name, entries)
+        for archive_name, entries in ctx.attr.extra_archives.items()
+    }
 
     ctx.download_and_extract(
-        url = archive.url,
-        sha256 = archive.sha256,
-        stripPrefix = archive.strip_prefix,
-        output = "dist",
+        url = ctx.attr.urls,
+        sha256 = ctx.attr.sha256,
+        stripPrefix = ctx.attr.strip_prefix,
+        output = _MAIN_DIR,
     )
-    for link_name, target in spec.symlinks.items():
-        ctx.symlink("dist/bin/" + target, "dist/bin/" + link_name)
+    for archive_name, extra in extras.items():
+        ctx.download_and_extract(
+            url = extra.urls,
+            sha256 = extra.sha256,
+            stripPrefix = extra.strip_prefix,
+            output = archive_name,
+        )
+    for link_name, target in ctx.attr.symlinks.items():
+        ctx.symlink(_MAIN_DIR + "/bin/" + target, _MAIN_DIR + "/bin/" + link_name)
 
-    cxx = ctx.path("dist/bin/" + spec.cxx_driver)
-    include_dirs = probe_include_dirs(ctx, cxx)
+    repo_dir = str(ctx.path("."))
+    archive_dirs = {archive_name: str(ctx.path(archive_name)) for archive_name in extras}
+    compile_flags = [_expand(v, repo_dir, archive_dirs) for v in ctx.attr.copts]
+    link_flags = [_expand(v, repo_dir, archive_dirs) for v in ctx.attr.linkopts]
+    link_libs = [_expand(v, repo_dir, archive_dirs) for v in ctx.attr.link_libs]
+
+    cxx = ctx.path(_MAIN_DIR + "/bin/" + _CXX_DRIVERS[ctx.attr.family])
+    include_dirs = probe_include_dirs(ctx, cxx, compile_flags)
     if not include_dirs:
-        fail("could not probe builtin include dirs from downloaded {} — the host ".format(cxx) +
-             "may be missing the libc headers the compiler links against.")
+        fail("could not probe builtin include dirs from downloaded {} (host linux/{}). ".format(cxx, arch) +
+             "The archive may be for another arch, or the host may lack the libc headers.")
 
     # The probed dirs mix repo-internal paths (the compiler's own headers) with
     # host paths (/usr/include). Also declare the realpath of each, so include
@@ -175,21 +186,60 @@ def _remote_cc_toolchain_impl(ctx):
 
     ctx.file("BUILD.bazel", _BUILD_TEMPLATE.format(
         arch = arch,
+        compile_flags = repr(compile_flags),
         cpu = _ARCH_TO_CPU_CONSTRAINT[arch],
-        flavour = ctx.attr.flavour,
+        family = repr(ctx.attr.family),
+        identifier = repr(name + "_toolchain"),
         include_dirs = repr(dirs),
-        tool_bin_dir = str(ctx.path("dist/bin")) + "/",
+        link_flags = repr(link_flags),
+        link_libs = repr(link_libs),
+        name = repr(name),
+        tool_bin_dir = repr(str(ctx.path(_MAIN_DIR + "/bin")) + "/"),
     ))
 
 remote_cc_toolchain = repository_rule(
     implementation = _remote_cc_toolchain_impl,
     attrs = {
-        "flavour": attr.string(
+        "copts": attr.string_list(
+            doc = "Flags for every compile action and for the include-dir probe, " +
+                  "e.g. `--gcc-toolchain={archive:gcc}`. Placeholders: `{repo}` (the " +
+                  "repo root) and `{archive:<name>}` (an extra archive's directory).",
+        ),
+        "extra_archives": attr.string_list_dict(
+            doc = "Companion archives, each extracted into <repo>/<name>: " +
+                  "{name: [\"url=...\", \"sha256=...\", \"strip_prefix=...\"]}. " +
+                  "`url=` can repeat (mirrors); `strip_prefix=` is optional.",
+        ),
+        "family": attr.string(
             mandatory = True,
-            values = list(_SPECS.keys()),
-            doc = "Which pinned compiler to download and wire up.",
+            values = ["clang", "gcc"],
+            doc = "Compiler family: the driver names (clang/clang++ or gcc/g++) in bin/.",
+        ),
+        "link_libs": attr.string_list(
+            default = ["-lstdc++", "-lm"],
+            doc = "Libraries for every link action, e.g. `-l:libstdc++.a` for a static " +
+                  "libstdc++. Placeholders as for copts.",
+        ),
+        "linkopts": attr.string_list(
+            doc = "Flags for every link action, before link_libs. Placeholders as for copts.",
+        ),
+        "sha256": attr.string(
+            mandatory = True,
+            doc = "SHA256 of the compiler archive.",
+        ),
+        "strip_prefix": attr.string(
+            doc = "Directory prefix to strip from the compiler archive; its bin/ must " +
+                  "then hold the drivers and binutils.",
+        ),
+        "symlinks": attr.string_dict(
+            doc = "Extra names in bin/ for tools the archive ships under another name, " +
+                  "e.g. {\"ld\": \"ld.lld\", \"ar\": \"llvm-ar\"}.",
+        ),
+        "urls": attr.string_list(
+            mandatory = True,
+            doc = "URLs of the compiler archive (mirrors, tried in order).",
         ),
     },
     configure = True,
-    doc = "Downloads a pinned vendor C++ compiler and wires it as a host-linked cc toolchain.",
+    doc = "Downloads a pinned C++ compiler and wires it as a host-linked cc toolchain.",
 )
