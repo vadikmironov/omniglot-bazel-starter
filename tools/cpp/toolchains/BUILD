@@ -11,6 +11,7 @@ cc_toolchain_config(
     name = "host_gcc_linux_x86_64_toolchain_config",
     builtin_include_directories = GCC_BUILTIN_INCLUDE_DIRECTORIES,
     compiler_flavour_name = "gcc_host_local",
+    family = "gcc",
     tool_bin_dir = GCC_TOOL_BIN,
 )
 
@@ -48,6 +49,7 @@ cc_toolchain_config(
     name = "host_clang_linux_x86_64_toolchain_config",
     builtin_include_directories = CLANG_BUILTIN_INCLUDE_DIRECTORIES,
     compiler_flavour_name = "clang_host_local",
+    family = "clang",
     tool_bin_dir = CLANG_TOOL_BIN,
 )
 
