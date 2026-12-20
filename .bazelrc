@@ -188,7 +188,8 @@ build:clang_host --extra_toolchains=//tools/cpp/toolchains:host_clang_cc_toolcha
 build:clang_host --cxxopt=-Wall
 
 # Remote pinned compilers (downloaded on first use, link against the host glibc).
-# Pins: tools/cpp/cpp_segment.MODULE.bazel. Your own: tools/cpp/toolchains/README.md.
+# The compilers and their pinned versions are in tools/cpp/cpp_segment.MODULE.bazel.
+# To add a compiler of your own, see tools/cpp/toolchains/README.md.
 
 # GCC (remote xPack GCC)
 
