@@ -187,6 +187,20 @@ build:clang_host --platforms=//tools/cpp/toolchains:x86_64_linux_platform
 build:clang_host --extra_toolchains=//tools/cpp/toolchains:host_clang_cc_toolchain_for_linux_x86_64
 build:clang_host --cxxopt=-Wall
 # --- END feature:host_toolchains lang:cpp ---
+# --- BEGIN feature:host_toolchains lang:cpp lang:rust ---
+# rustc puts the toolchain's libraries before a crate's C++ link_deps (e.g.
+# gperftools' tcmalloc), where --as-needed drops them: repeat them after, as
+# gcc_remote does. -lc brings glibc's libc_nonshared.a (pthread_atfork).
+build:gcc_host_debug --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lstdc++
+build:gcc_host_debug --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lm
+build:gcc_host_debug --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lc
+build:gcc_host --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lstdc++
+build:gcc_host --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lm
+build:gcc_host --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lc
+build:clang_host --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lstdc++
+build:clang_host --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lm
+build:clang_host --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lc
+# --- END feature:host_toolchains lang:cpp lang:rust ---
 
 # --- BEGIN feature:vendor_toolchains lang:cpp ---
 # Remote pinned compilers (downloaded on first use, link against the host glibc).
@@ -281,10 +295,13 @@ build --tool_java_runtime_version=remotejdk_17
 # Host Java toolchain (auto-discovered: newest installed JDK; see
 # tools/java/toolchains/host_jdk_discovery.bzl). The language level stays the
 # build default (17) — a newer runtime handles older language levels.
+# Only the runtime toolchains are registered: the repo's compile toolchains run
+# JavaBuilder on the host JDK, which fails on a JDK older than JavaBuilder's.
 
 build:java_host --java_runtime_version=local_host_jdk_toolchain
 build:java_host --tool_java_runtime_version=local_host_jdk_toolchain
-build:java_host --extra_toolchains=@local_host_jdk_toolchain//:all
+build:java_host --extra_toolchains=@local_host_jdk_toolchain//:runtime_toolchain_definition
+build:java_host --extra_toolchains=@local_host_jdk_toolchain//:bootstrap_runtime_toolchain_definition
 # --- END feature:host_toolchains lang:java ---
 
 # --- BEGIN feature:vendor_toolchains lang:java ---

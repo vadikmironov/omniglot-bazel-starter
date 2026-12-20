@@ -19,6 +19,16 @@ load(
     "local_runtime_toolchains_repo",
 )
 
+def _no_host_python_impl(repository_ctx):
+    repository_ctx.file("BUILD.bazel", "fail({})\n".format(repr(repository_ctx.attr.message)))
+
+# Stands in for the host Python when there is none, so --config=python_host
+# fails with a message that says what to do.
+_no_host_python = repository_rule(
+    implementation = _no_host_python_impl,
+    attrs = {"message": attr.string(mandatory = True)},
+)
+
 def _host_python_discovery_impl(module_ctx):
     # Newest minor first; anything below 3.9 is EOL and not worth probing.
     # Bare names are resolved via which() by local_runtime_repo itself, but we
@@ -30,6 +40,13 @@ def _host_python_discovery_impl(module_ctx):
         if module_ctx.which(candidate) != None:
             interpreter = candidate
             break
+
+    if interpreter == "python3" and module_ctx.which("python3") == None:
+        message = ("--config=python_host: no python3 found on PATH. Install Python 3, then run " +
+                   "`bazel fetch --configure --force`.")
+        _no_host_python(name = "host_python_repo", message = message)
+        _no_host_python(name = "host_python_toolchain", message = message)
+        return module_ctx.extension_metadata(reproducible = True)
 
     local_runtime_repo(
         name = "host_python_repo",

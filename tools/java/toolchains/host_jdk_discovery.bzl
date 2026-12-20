@@ -8,13 +8,13 @@ installations (JAVA_HOME plus the conventional distro directories) and wires
 the newest one via rules_java's local_java_repository under the stable repo
 name local_host_jdk_toolchain, so the .bazelrc java_host config never changes
 with the installed JDK. The language level stays whatever the build requests
-(--java_language_version, default 17): a newer runtime compiles and runs
-older language levels, so the newest JDK always satisfies it.
+(--java_language_version, default 17): a newer runtime runs older language
+levels, so the newest JDK always satisfies it.
 
-If no JDK is discovered, the repo falls back to Debian's default-java
-symlink; selecting the config then fails with a clear "java_home ... does not
-exist" message, while unselected builds are unaffected (repos fetch lazily).
-Refresh after installing or removing a JDK with `bazel fetch --configure --force`.
+If no JDK is discovered, a stand-in repo takes its place: selecting the config
+then fails with a message that says what to install, while unselected builds
+are unaffected (repos fetch lazily). Refresh after installing or removing a
+JDK with `bazel fetch --configure --force`.
 """
 
 load("@rules_java//toolchains:local_java_repository.bzl", "local_java_repository")
@@ -24,10 +24,6 @@ _SEARCH_DIRS = [
     "/usr/lib/jvm",  # Debian/Ubuntu/Fedora
     "/usr/java",  # Oracle/Corretto RPM layout
 ]
-
-# Fallback when discovery finds nothing: Debian's default-java symlink, so the
-# failure message names a conventional location (and may even resolve).
-_FALLBACK_JAVA_HOME = "/usr/lib/jvm/default-java"
 
 def _jdk_major_version(module_ctx, java_home):
     """Parses the JDK's `release` file for its major version, or None."""
@@ -82,13 +78,36 @@ def _discover_jdks(module_ctx):
             found[major] = realpath
     return found
 
+def _no_host_jdk_impl(repository_ctx):
+    repository_ctx.file("BUILD.bazel", "fail({})\n".format(repr(repository_ctx.attr.message)))
+
+# Stands in for the host JDK when there is none, so --config=java_host fails
+# with a message that says what to do.
+_no_host_jdk = repository_rule(
+    implementation = _no_host_jdk_impl,
+    attrs = {"message": attr.string(mandatory = True)},
+)
+
 def _host_jdk_discovery_impl(module_ctx):
-    found = {} if module_ctx.os.name.startswith("windows") else _discover_jdks(module_ctx)
-    newest = max(found.keys()) if found else None
+    if module_ctx.os.name.startswith("windows"):
+        _no_host_jdk(
+            name = "local_host_jdk_toolchain",
+            message = "--config=java_host: host JDK discovery does not support Windows.",
+        )
+        return module_ctx.extension_metadata(reproducible = True)
+    found = _discover_jdks(module_ctx)
+    if not found:
+        _no_host_jdk(
+            name = "local_host_jdk_toolchain",
+            message = ("--config=java_host: no JDK found (searched JAVA_HOME, {}). Install one or " +
+                       "set JAVA_HOME, then run `bazel fetch --configure --force`.").format(", ".join(_SEARCH_DIRS)),
+        )
+        return module_ctx.extension_metadata(reproducible = True)
+    newest = max(found.keys())
     local_java_repository(
         name = "local_host_jdk_toolchain",
-        java_home = found[newest] if newest != None else _FALLBACK_JAVA_HOME,
-        version = str(newest) if newest != None else "",
+        java_home = found[newest],
+        version = str(newest),
     )
 
     # Machine-local discovery: keep the result out of MODULE.bazel.lock.

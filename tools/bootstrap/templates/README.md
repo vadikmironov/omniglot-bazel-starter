@@ -105,7 +105,8 @@ bazel mod deps --lockfile_mode=update                                 # Bazel  â
 
 Besides the hermetic defaults, you can select other toolchains with `--config`.
 The host toolchains use the compilers, interpreters and SDKs that are installed
-on the machine. The setup is in `tools/<lang>/toolchains/`.
+on the machine. If one is not installed, the build stops with a message that
+tells you what to install. The setup is in `tools/<lang>/toolchains/`.
 # --- END feature:host_toolchains lang:cpp,python,java,go ---
 # --- BEGIN feature:vendor_toolchains lang:cpp,java ---
 The vendor toolchains download a pinned compiler or JDK when you first use them.
