@@ -335,8 +335,8 @@ files = [
     # same mechanism pyproject.toml / .gitignore use. A plain core copy would
     # clobber a repo's project-specific ignore paths on every re-bootstrap.
     ".bazelignore",
-    # Same reason: its user-managed region holds a repo's own downloader rules
-    # (proxy rewrites, blocks).
+    # Its user-managed region holds a repo's own downloader rules (proxy rewrites,
+    # blocks); the Maven Central mirror is a lang:java section.
     "bazel_downloader.cfg",
     # Same reason: a repo's own Bazelisk download settings (a proxy for Bazel
     # itself) and its own committed Bazel flags (a custom certificate store).

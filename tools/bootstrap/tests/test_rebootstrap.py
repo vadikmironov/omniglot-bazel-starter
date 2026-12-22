@@ -225,6 +225,14 @@ class TestRebootstrap(_ScaffoldHarness):
         self.assertIn(rule, result, "user downloader rule lost on re-bootstrap")
         self.assertIn("Bazel downloader configuration", result, "starter baseline lost on re-bootstrap")
 
+    def test_downloader_cfg_has_the_maven_mirror_only_with_java(self) -> None:
+        mirror = "rewrite repo1.maven.org/(.*) maven-central.storage-download.googleapis.com/$1"
+        for langs, expected in (({"java"}, True), ({"python"}, False)):
+            with self.subTest(langs=langs):
+                target = self._fresh_target()
+                self._scaffold_into(target, langs)
+                self.assertEqual(mirror in (target / "bazel_downloader.cfg").read_text(), expected)
+
     def test_bazeliskrc_and_project_bazelrc_user_entries_survive(self) -> None:
         target = self._fresh_target()
         self._scaffold_into(target, {"python"})
