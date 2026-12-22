@@ -94,14 +94,20 @@ jobs:
 
   # macOS build + test (default hermetic Clang). There is no macOS/GCC leg — the
   # hermetic GCC toolchain (f0rmiga/gcc-toolchain) is Linux-only.
-  # Note: macOS x64 (Intel) has no leg because upstream LLVM stopped publishing
-  # x86_64-apple-darwin after 15.0.7, so toolchain resolution fails outright.
-  # Tracked in #184 along with the toolchain swap that would restore it.
   build-macos:
-    runs-on: macos-latest
-    name: Build & test (macOS ARM64, hermetic Clang)
+    runs-on: ${{ matrix.os }}
+    name: Build & test (${{ matrix.name }}, hermetic Clang)
     permissions:
       contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS ARM64
+            os: macos-latest
+          - name: macOS x64
+            os: macos-15-intel
 
     steps:
     - uses: actions/checkout@v7
@@ -228,7 +234,7 @@ jobs:
             os: macos-latest
             setup: macos
           # Same scoping as tier 1, and for the same reasons: the rest of
-          # //tools/... needs //tools/cpp/llvm, which has no Windows entry,
+          # //tools/... needs //tools/cpp/llvm, which is not set up for Windows,
           # and the profiling workloads need gperftools and memray, which are
           # Linux/macOS only.
           - platform: windows

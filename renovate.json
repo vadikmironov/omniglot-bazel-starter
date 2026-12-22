@@ -17,7 +17,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The LLVM release that Linux uses (llvm.version). No built-in manager reads it. The darwin-aarch64 entry of llvm_versions is not matched and moves by hand, because LLVM does not publish a macOS build of every release. A release candidate has a tag that extractVersion does not match.",
+      "description": "The LLVM release of the default C++ toolchain (llvm.version). No built-in manager reads it. A release candidate has a tag that extractVersion does not match.",
       "managerFilePatterns": ["/^tools/cpp/llvm_segment\\.MODULE\\.bazel$/"],
       "matchStrings": [
         "llvm_version = \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
@@ -163,13 +163,13 @@
       "enabled": false
     },
     {
-      "description": "An LLVM release needs three things that Renovate cannot do, so its pull request says them. The llvm module ships the list of the prebuilt archives of each release, and a release that is not in the list has no compiler. The macOS entry of llvm_versions and the clang-format hook follow the Linux entry by hand (the rule above).",
+      "description": "An LLVM release needs two things that Renovate cannot do, so its pull request says them. The llvm module ships the list of the prebuilt archives of each release, and a release that is not in the list has no compiler. The clang-format hook follows by hand (the rule above).",
       "matchManagers": ["custom.regex"],
       "matchPackageNames": ["llvm/llvm-project"],
       "commitMessageTopic": "LLVM",
       "prBodyNotes": [
         "**The builds fail until the `llvm` Bazel module lists this release.** Merge the Bazel module update that brings it first, then rebase this pull request.",
-        "**Two pins follow this one by hand, in this pull request.** The `darwin-aarch64` entry of `llvm_versions`, only if LLVM published a macOS build of this release. The clang-format `rev` in `.pre-commit-config.yaml`: the newest that the mirror has, after a check that it formats the repo the same."
+        "**One pin follows this one by hand, in this pull request:** the clang-format `rev` in `.pre-commit-config.yaml`: the newest that the mirror has, after a check that it formats the repo the same."
       ]
     }
   ]

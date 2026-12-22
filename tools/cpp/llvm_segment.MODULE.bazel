@@ -1,9 +1,11 @@
 #
-# llvm block (Linux)
+# llvm block (Linux and macOS)
 #
-# hermetic-llvm: the default C++ toolchain on Linux, and the clang-format,
-# clang-tidy and llvm-symbolizer that the tools here use (//tools/cpp/llvm).
-# Programs that it builds run on glibc 2.28 (RHEL 8) and later.
+# hermetic-llvm: the default C++ toolchain on Linux and macOS, and the
+# clang-format, clang-tidy and llvm-symbolizer that the tools here use
+# (//tools/cpp/llvm). Programs that it builds run on glibc 2.28 (RHEL 8) and
+# later, and on macOS 14 and later. On Windows, Bazel uses the auto-configured
+# MSVC toolchain from Visual Studio Build Tools.
 #
 # Please find documentation here:
 # https://github.com/hermeticbuild/hermetic-llvm
@@ -14,38 +16,12 @@ llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
 llvm.version(llvm_version = "23.1.8")
 use_repo(llvm, "llvm-project")
 
-# Linux only: macOS uses toolchains_llvm below, and Windows uses MSVC. Not `:all`,
-# which also adds libc++ to the targets that the GCC toolchains build.
+# Each host builds for itself only. Not `:all`, which also adds libc++ to the
+# targets that the GCC toolchains build.
 # https://github.com/hermeticbuild/hermetic-llvm#registering-a-subset-of-all-toolchains
 register_toolchains(
     "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
     "@llvm//toolchain:linux_aarch64_to_linux_aarch64",
+    "@llvm//toolchain:macos_x86_64_to_macos_x86_64",
+    "@llvm//toolchain:macos_aarch64_to_macos_aarch64",
 )
-
-#
-# toolchains_llvm block (macOS)
-#
-# On Windows, Bazel uses the auto-configured MSVC toolchain from Visual Studio Build Tools.
-#
-# Please find documentation here:
-# https://github.com/bazel-contrib/toolchains_llvm/releases
-#
-bazel_dep(name = "toolchains_llvm", version = "1.15.0")
-
-# LLVM 23's bundled lld is broken against current macOS SDKs (fixed in LLVM 24),
-# so Darwin uses Xcode's. LLVM publishes no macOS build of 23.1.6 to 23.1.8, so
-# macOS stays on 23.1.5
-# (https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.8).
-# No other platform is listed: toolchains_llvm then downloads nothing there.
-macos_llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
-macos_llvm.toolchain(
-    linker = {
-        "darwin-aarch64": "auto",
-    },
-    llvm_versions = {
-        "darwin-aarch64": "23.1.5",
-    },
-)
-use_repo(macos_llvm, "llvm_toolchain", "llvm_toolchain_llvm")
-
-register_toolchains("@llvm_toolchain//:all")

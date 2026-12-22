@@ -143,8 +143,7 @@ installed on the host. For reproducible builds the repo ships two hermetic toolc
 as core C++ dependencies (not gated behind the `host_toolchains` feature, so they survive a
 bootstrap that drops this directory):
 
-- **Hermetic LLVM/Clang** ([hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm) on Linux,
-  [toolchains_llvm](https://github.com/bazel-contrib/toolchains_llvm) on macOS) — the default; no
-  flag needed.
+- **Hermetic LLVM/Clang** ([hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm), on Linux
+  and macOS) — the default; no flag needed.
 - **Hermetic GCC** ([gcc-toolchain](https://github.com/f0rmiga/gcc-toolchain), pinned GCC 15.2.0) —
   opt in with `--config=gcc_hermetic` (or `--config=gcc_hermetic_debug` for resolution debugging).

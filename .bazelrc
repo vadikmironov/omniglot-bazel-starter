@@ -396,9 +396,10 @@ build:ci --color=yes
 # resolves llvm-cov/llvm-profdata from the cc_toolchain and emits LCOV.
 coverage --experimental_generate_llvm_lcov
 coverage --action_env=BAZEL_USE_LLVM_NATIVE_COVERAGE=1
-# The Linux Clang takes its coverage format from this flag. Without it, C++ falls
-# back to gcov and the Rust coverage is empty.
+# The hermetic Clang takes its coverage format from this flag. Without it, C++
+# falls back to gcov and the Rust coverage is empty.
 coverage:linux --experimental_use_llvm_covmap
+coverage:macos --experimental_use_llvm_covmap
 # GCC has only gcov, and stops at the flags of the LLVM format.
 coverage:gcc_hermetic --noexperimental_use_llvm_covmap
 # --- END feature:coverage lang:cpp ---
