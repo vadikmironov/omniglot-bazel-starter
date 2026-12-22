@@ -1,4 +1,4 @@
-load("@host_cc_discovery//:defs.bzl", "CLANG_BUILTIN_INCLUDE_DIRECTORIES", "CLANG_TOOL_BIN", "GCC_BUILTIN_INCLUDE_DIRECTORIES", "GCC_TOOL_BIN")
+load("@host_cc_discovery//:defs.bzl", "CLANG_BUILTIN_INCLUDE_DIRECTORIES", "CLANG_CXX_COMPILE_FLAGS", "CLANG_TOOL_BIN", "GCC_BUILTIN_INCLUDE_DIRECTORIES", "GCC_CXX_COMPILE_FLAGS", "GCC_TOOL_BIN")
 load("@rules_cc//cc:defs.bzl", "cc_toolchain")
 load(":toolchain_config.bzl", "cc_toolchain_config")
 
@@ -11,6 +11,7 @@ cc_toolchain_config(
     name = "host_gcc_linux_x86_64_toolchain_config",
     builtin_include_directories = GCC_BUILTIN_INCLUDE_DIRECTORIES,
     compiler_flavour_name = "gcc_host_local",
+    cxx_compile_flags = GCC_CXX_COMPILE_FLAGS,
     family = "gcc",
     # Analyzed only when selected: it fails where the compiler is not installed.
     tags = ["manual"],
@@ -52,6 +53,7 @@ cc_toolchain_config(
     name = "host_clang_linux_x86_64_toolchain_config",
     builtin_include_directories = CLANG_BUILTIN_INCLUDE_DIRECTORIES,
     compiler_flavour_name = "clang_host_local",
+    cxx_compile_flags = CLANG_CXX_COMPILE_FLAGS,
     family = "clang",
     # Analyzed only when selected: it fails where the compiler is not installed.
     tags = ["manual"],
