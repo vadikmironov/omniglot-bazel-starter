@@ -19,16 +19,10 @@ single_version_override(
 )
 
 # hermetic_launcher is a dependency of rules_js: the native launcher that
-# .bazelrc selects on Windows. Release 0.0.17 has no toolchain for Windows on
-# aarch64. Remove the override when rules_js selects a release that has one;
-# see the patch header.
-single_version_override(
-    module_name = "hermetic_launcher",
-    patch_strip = 1,
-    patches = [
-        "//tools/js/patches:hermetic_launcher_0.0.17_windows_aarch64.patch",
-    ],
-)
+# .bazelrc selects on Windows. rules_js 3.6.1 selects 0.0.17, which has no
+# toolchain for Windows on aarch64. Remove this floor when rules_js selects
+# 0.0.18 or later.
+bazel_dep(name = "hermetic_launcher", version = "0.0.18")
 
 # There is no pnpm.pnpm() tag, so the pnpm version is the default of this
 # rules_js release.
