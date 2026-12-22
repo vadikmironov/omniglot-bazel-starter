@@ -53,7 +53,7 @@ py_binary(
         "@crates//inferno__inferno-flamegraph",
         # --- BEGIN lang:cpp ---
         "@com_github_google_pprof//:pprof",
-        "@llvm_toolchain_llvm//:bin/llvm-symbolizer",
+        "//tools/cpp/llvm:llvm-symbolizer",
         # --- END lang:cpp ---
         # --- BEGIN lang:java ---
         ":jfrconv",
@@ -65,7 +65,7 @@ py_binary(
         "PROFILE_INFERNO": "$(rlocationpath @crates//inferno__inferno-flamegraph)",
         "PROFILE_PB2FOLDED": "$(rlocationpath //tools/profile/pb2folded)",
         # --- BEGIN lang:cpp ---
-        "PROFILE_LLVM_SYMBOLIZER": "$(rlocationpath @llvm_toolchain_llvm//:bin/llvm-symbolizer)",
+        "PROFILE_LLVM_SYMBOLIZER": "$(rlocationpath //tools/cpp/llvm:llvm-symbolizer)",
         "PROFILE_PPROF": "$(rlocationpath @com_github_google_pprof//:pprof)",
         # --- END lang:cpp ---
         # --- BEGIN lang:java ---

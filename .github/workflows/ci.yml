@@ -228,7 +228,7 @@ jobs:
             os: macos-latest
             setup: macos
           # Same scoping as tier 1, and for the same reasons: the rest of
-          # //tools/... needs the hermetic LLVM, which has no Windows build,
+          # //tools/... needs //tools/cpp/llvm, which has no Windows entry,
           # and the profiling workloads need gperftools and memray, which are
           # Linux/macOS only.
           - platform: windows
@@ -387,9 +387,9 @@ jobs:
   #
   # Scoped to //modules/... and the JavaScript tools (//tools/electron/...,
   # //tools/js/...), because the rest of //tools/... resolves clang-tidy,
-  # clang-format and llvm-symbolizer from the hermetic LLVM, which has no
-  # Windows build (bazel-contrib/toolchains_llvm#4). Profiling workloads are
-  # excluded by tag: gperftools and memray are Linux/macOS only.
+  # clang-format and llvm-symbolizer from //tools/cpp/llvm, which has no
+  # Windows entry. Profiling workloads are excluded by tag: gperftools and
+  # memray are Linux/macOS only.
   build-windows:
     runs-on: windows-latest
     name: Build & test (Windows x64)

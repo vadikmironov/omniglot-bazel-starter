@@ -42,7 +42,7 @@ files=()
 args+=("--style=file")
 args+=("--fallback-style=none")
 
-tool="llvm_toolchain_llvm/bin/clang-format"
+tool="_main/tools/format/clang-format"
 
 # Get the clang-format binary from the runfiles
 bin="$(rlocation $tool)" || {

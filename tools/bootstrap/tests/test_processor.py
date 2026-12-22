@@ -650,8 +650,8 @@ class TestRealSnippets(unittest.TestCase):
                 name = "format",
             # --- END lang:core ---
                 # --- BEGIN lang:cpp ---
-                c = "@llvm_toolchain_llvm//:bin/clang-format",
-                cc = "@llvm_toolchain_llvm//:bin/clang-format",
+                c = "//tools/cpp/llvm:clang-format",
+                cc = "//tools/cpp/llvm:clang-format",
                 # --- END lang:cpp ---
                 # --- BEGIN lang:python ---
                 python = "@aspect_rules_lint//format:ruff",

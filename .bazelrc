@@ -396,7 +396,20 @@ build:ci --color=yes
 # resolves llvm-cov/llvm-profdata from the cc_toolchain and emits LCOV.
 coverage --experimental_generate_llvm_lcov
 coverage --action_env=BAZEL_USE_LLVM_NATIVE_COVERAGE=1
+# The Linux Clang takes its coverage format from this flag. Without it, C++ falls
+# back to gcov and the Rust coverage is empty.
+coverage:linux --experimental_use_llvm_covmap
+# GCC has only gcov, and stops at the flags of the LLVM format.
+coverage:gcc_hermetic --noexperimental_use_llvm_covmap
 # --- END feature:coverage lang:cpp ---
+
+# --- BEGIN feature:coverage feature:host_toolchains lang:cpp ---
+coverage:gcc_host --noexperimental_use_llvm_covmap
+# --- END feature:coverage feature:host_toolchains lang:cpp ---
+
+# --- BEGIN feature:coverage feature:vendor_toolchains lang:cpp ---
+coverage:gcc_remote --noexperimental_use_llvm_covmap
+# --- END feature:coverage feature:vendor_toolchains lang:cpp ---
 
 # --- BEGIN feature:profiling ---
 ##
@@ -429,9 +442,9 @@ build --per_file_copt=external/google_benchmark.*@-Wno-thread-safety-analysis
 # than police a third-party TU. First-party -Werror is unaffected.
 build --per_file_copt=external/gperftools.*@-Wno-error
 # gperftools' aw-backtrace unwinder needs glibc 2.35 (_dl_find_object); the
-# hermetic GCC sysroot is glibc 2.28. gperftools falls back to its other unwinders.
+# hermetic toolchains target glibc 2.28. gperftools falls back to its other unwinders.
 # https://github.com/gperftools/gperftools/blob/gperftools-2.19.1/BUILD.bazel#L43-L46
-build:gcc_hermetic --@gperftools//:enable_aw_backtrace=false
+build:linux --@gperftools//:enable_aw_backtrace=false
 # Debug info for inline-frame symbolization and frame pointers for reliable
 # in-process stack capture (the C++ counterpart of the rust settings above).
 build:profile --copt=-g --copt=-fno-omit-frame-pointer

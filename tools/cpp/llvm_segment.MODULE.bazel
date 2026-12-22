@@ -1,37 +1,51 @@
 #
-# toolchains_llvm block
+# llvm block (Linux)
 #
-# Hermetic LLVM toolchain for Bazel which is also dependent on by rules_lint.
+# hermetic-llvm: the default C++ toolchain on Linux, and the clang-format,
+# clang-tidy and llvm-symbolizer that the tools here use (//tools/cpp/llvm).
+# Programs that it builds run on glibc 2.28 (RHEL 8) and later.
 #
-# NOTE: Windows is NOT supported by toolchains_llvm (as of version 1.9.0;
-# bazel-contrib/toolchains_llvm#4).
+# Please find documentation here:
+# https://github.com/hermeticbuild/hermetic-llvm
+#
+bazel_dep(name = "llvm", version = "0.8.28")
+
+llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
+llvm.version(llvm_version = "23.1.8")
+use_repo(llvm, "llvm-project")
+
+# Linux only: macOS uses toolchains_llvm below, and Windows uses MSVC. Not `:all`,
+# which also adds libc++ to the targets that the GCC toolchains build.
+# https://github.com/hermeticbuild/hermetic-llvm#registering-a-subset-of-all-toolchains
+register_toolchains(
+    "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
+    "@llvm//toolchain:linux_aarch64_to_linux_aarch64",
+)
+
+#
+# toolchains_llvm block (macOS)
+#
 # On Windows, Bazel uses the auto-configured MSVC toolchain from Visual Studio Build Tools.
-# The LLVM toolchain below is used on Linux and macOS platforms only.
 #
 # Please find documentation here:
 # https://github.com/bazel-contrib/toolchains_llvm/releases
 #
 bazel_dep(name = "toolchains_llvm", version = "1.15.0")
 
-# Configure and register the toolchain.
-# This toolchain supports: Linux (x86_64, aarch64, armv7) and macOS (x86_64, aarch64).
-# Needs 23.1.3+: the Linux ld.lld of 22.x links the host's libxml2.so.2 (gone
-# from Ubuntu 26.04, bazel-contrib/toolchains_llvm#657) and of 23.1.0-23.1.2
-# Ubuntu 22.04's ICU 70 (llvm/llvm-project#215764). LLVM 23's bundled lld is
-# broken against current macOS SDKs (fixed in LLVM 24), so Darwin uses Xcode's.
-# LLVM publishes no macOS build of 23.1.6 to 23.1.8, so macOS stays on 23.1.5
+# LLVM 23's bundled lld is broken against current macOS SDKs (fixed in LLVM 24),
+# so Darwin uses Xcode's. LLVM publishes no macOS build of 23.1.6 to 23.1.8, so
+# macOS stays on 23.1.5
 # (https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.8).
-llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
-llvm.toolchain(
+# No other platform is listed: toolchains_llvm then downloads nothing there.
+macos_llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
+macos_llvm.toolchain(
     linker = {
         "darwin-aarch64": "auto",
-        "darwin-x86_64": "auto",
     },
     llvm_versions = {
-        "": "23.1.8",
         "darwin-aarch64": "23.1.5",
     },
 )
-use_repo(llvm, "llvm_toolchain", "llvm_toolchain_llvm")
+use_repo(macos_llvm, "llvm_toolchain", "llvm_toolchain_llvm")
 
 register_toolchains("@llvm_toolchain//:all")

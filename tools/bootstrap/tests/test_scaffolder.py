@@ -58,7 +58,7 @@ LLVM_SEGMENT_MARKER = "llvm_segment.MODULE.bazel"
 # as a data dependency (the LLVM binary is shared).
 FORMAT_PARAM_MARKERS: dict[str, str] = {
     "python": "format:ruff",
-    "cpp": 'cc = "@llvm_toolchain_llvm',
+    "cpp": 'cc = "//tools/cpp/llvm',
     "rust": "rustfmt",
     "java": "clang_format_wrapper",
     "go": "gofumpt",
@@ -404,11 +404,15 @@ class TestScaffolder(unittest.TestCase):
             else:
                 self.assertNotIn(marker, content, f"MODULE.bazel has unselected {lang} segment")
 
-        # LLVM segment: present when cpp OR java selected
+        # LLVM segment: present when cpp OR java selected, with the package that
+        # gives clang-format to the formatters of both.
+        llvm_tools = target / "tools" / "cpp" / "llvm" / "BUILD"
         if "cpp" in selected or "java" in selected:
             self.assertIn(LLVM_SEGMENT_MARKER, content, "MODULE.bazel missing LLVM segment")
+            self.assertTrue(llvm_tools.exists(), "//tools/cpp/llvm missing with cpp/java")
         else:
             self.assertNotIn(LLVM_SEGMENT_MARKER, content, "MODULE.bazel has unwanted LLVM segment")
+            self.assertFalse(llvm_tools.exists(), "//tools/cpp/llvm present without cpp/java")
 
     def _assert_format_build_content(self, target: Path, selected: set[str]) -> None:
         """tools/format/BUILD has format_multirun params only for selected."""
