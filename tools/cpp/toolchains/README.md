@@ -1,6 +1,6 @@
 # C++ Toolchains
 
-This directory contains non-hermetic C++ toolchain configurations that use system-installed GCC or Clang compilers. These complement the default [toolchains_llvm](https://github.com/bazel-contrib/toolchains_llvm) hermetic toolchain and demonstrate how to configure custom C++ toolchains in Bazel.
+This directory contains non-hermetic C++ toolchain configurations that use system-installed GCC or Clang compilers. These complement the default hermetic LLVM toolchain and demonstrate how to configure custom C++ toolchains in Bazel.
 
 Based on the [Bazel C++ Toolchain Tutorial](https://bazel.build/tutorials/ccp-toolchain-config) and the [rules_cc minimal example](https://github.com/bazelbuild/rules_cc/blob/main/examples/custom_toolchain/toolchain_config.bzl).
 
@@ -124,12 +124,8 @@ In `copts`, `linkopts` and `link_libs`, `{repo}` is the root directory of the re
 One instance is for one host CPU: its toolchain uses the CPU of the host that downloads it.
 For a different CPU, declare one more instance with the archive for that CPU.
 
-Both vendors have fully hermetic upgrades worth adopting later: the
-[`llvm` BCR module](https://registry.bazel.build/modules/llvm) (hermetic-llvm's zero-sysroot
-cc_toolchain, ~50x smaller than the toolchains_llvm distribution) is a viable replacement for
-toolchains_llvm once upstream `bazel coverage` support lands
-([#675](https://github.com/hermeticbuild/hermetic-llvm/issues/675)), and xPack GCC could be
-hardened the same way by pairing it with a minimal downloaded sysroot.
+These compilers link against the glibc of the host. For programs that must run on an older
+glibc, use the default toolchain on Linux or `--config=gcc_hermetic`: both target glibc 2.28.
 
 ## Auto-discovery
 
@@ -147,7 +143,8 @@ installed on the host. For reproducible builds the repo ships two hermetic toolc
 as core C++ dependencies (not gated behind the `host_toolchains` feature, so they survive a
 bootstrap that drops this directory):
 
-- **Hermetic LLVM/Clang** ([toolchains_llvm](https://github.com/bazel-contrib/toolchains_llvm)) —
-  the default; no flag needed.
+- **Hermetic LLVM/Clang** ([hermetic-llvm](https://github.com/hermeticbuild/hermetic-llvm) on Linux,
+  [toolchains_llvm](https://github.com/bazel-contrib/toolchains_llvm) on macOS) — the default; no
+  flag needed.
 - **Hermetic GCC** ([gcc-toolchain](https://github.com/f0rmiga/gcc-toolchain), pinned GCC 15.2.0) —
   opt in with `--config=gcc_hermetic` (or `--config=gcc_hermetic_debug` for resolution debugging).

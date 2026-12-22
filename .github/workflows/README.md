@@ -23,8 +23,7 @@ PR `ci-full-matrix` to run tiers 0 to 2 on it.
 Linux and macOS build and test `//...`. Windows is scoped to `//modules/...` and
 the JavaScript tools (`//tools/electron/...`, `//tools/js/...`): the rest of
 `//tools/...` resolves clang-tidy, clang-format and
-llvm-symbolizer from the hermetic LLVM, which has no Windows build
-([toolchains_llvm#4](https://github.com/bazel-contrib/toolchains_llvm/issues/4)),
+llvm-symbolizer from `//tools/cpp/llvm`, which has no Windows entry,
 so C++/Java lint and format are Linux/macOS only.
 
 Two further exclusions on Windows:
@@ -74,10 +73,9 @@ The command allowlist lives in `renovate-global.json5`; the tasks live in
 `/renovate.json`. A command that is not on the allowlist does not run.
 
 `custom.regex` is the LLVM release in `tools/cpp/llvm_segment.MODULE.bazel`, which
-no built-in manager reads. Renovate moves only the default entry of
-`llvm_versions`, which Linux uses. Its pull request lists what follows by hand:
-the macOS entry, the clang-format hook, and the toolchains_llvm release that the
-builds need.
+no built-in manager reads. Renovate moves only `llvm_version`, which Linux uses.
+Its pull request lists what follows by hand: the macOS entry, the clang-format
+hook, and the release of the `llvm` module that the builds need.
 
 ### Setup
 

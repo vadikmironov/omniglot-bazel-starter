@@ -396,13 +396,15 @@ js = [
 # when either is selected (OR over the comma-tag) and is skipped otherwise.
 # The LLVM toolchain shard (and its empty tools/cpp package marker) is likewise
 # shared: MODULE.bazel's `include("//tools/cpp:llvm_segment.MODULE.bazel")` is
-# gated lang:cpp,java (Java uses clang-format too), so the file — and a BUILD to
-# make //tools/cpp a loadable package — must ship for Java even without C++.
+# gated lang:cpp,java (Java uses clang-format too), so the file, a BUILD to make
+# //tools/cpp a loadable package, and //tools/cpp/llvm (which has clang-format)
+# must ship for Java even without C++.
 # Listed as composite_language_files (not a raw tools/cpp dir copy) so they are
 # skipped from the C++ tool-directory copytree and written once for either lang.
 "cpp,java" = [
     ".clang-format",
     "tools/cpp/BUILD",
+    "tools/cpp/llvm/BUILD",
     "tools/cpp/llvm_segment.MODULE.bazel",
 ]
 

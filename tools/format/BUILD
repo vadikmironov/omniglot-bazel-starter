@@ -19,6 +19,7 @@ load("@rules_java//java:defs.bzl", "java_binary")
 
 # --- END exclude ---
 # --- BEGIN lang:java ---
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 # --- END lang:java ---
@@ -68,11 +69,18 @@ java_binary(
 # --- END exclude ---
 
 # --- BEGIN lang:java ---
+# The same runfiles path for the wrapper on every platform.
+native_binary(
+    name = "clang_format",
+    src = "//tools/cpp/llvm:clang-format",
+    out = "clang-format",
+)
+
 sh_binary(
     name = "java-format_clang_format_wrapper",
     srcs = ["src/main/shell/clang_format_adapter_for_aspect_lint_java.sh"],
     data = [
-        "@llvm_toolchain_llvm//:bin/clang-format",
+        ":clang_format",
     ],
     deps = [
         "@rules_shell//shell/runfiles",
@@ -96,8 +104,8 @@ format_multirun(
     name = "format",
     # --- END lang:core ---
     # --- BEGIN lang:cpp ---
-    c = "@llvm_toolchain_llvm//:bin/clang-format",
-    cc = "@llvm_toolchain_llvm//:bin/clang-format",
+    c = "//tools/cpp/llvm:clang-format",
+    cc = "//tools/cpp/llvm:clang-format",
     # --- END lang:cpp ---
     # --- BEGIN lang:js ---
     css = ":prettier",
