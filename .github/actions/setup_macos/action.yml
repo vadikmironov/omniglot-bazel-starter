@@ -14,17 +14,18 @@ runs:
         bazelisk-cache: true
         disk-cache: ${{ hashFiles('.bazelversion', 'MODULE.bazel') }}
         repository-cache: true
+    # Not on Intel: Homebrew has no bash package for it, and builds it from source
+    # (9 minutes). The tests pass with the bash 3.2 of macOS.
     - name: Install bash 4+ via Homebrew
+      if: runner.arch == 'ARM64'
       shell: bash
       run: brew install bash
     - name: Print debug info
       shell: bash
       run: |
-        echo "=== System bash version ==="
+        echo "=== bash version ==="
         echo "Path: $(which bash)"
         echo "Version: $BASH_VERSION"
-        echo "=== Homebrew bash version ==="
-        /opt/homebrew/bin/bash --version || /usr/local/bin/bash --version
         echo "=== Bazel version ==="
         bazel ${{ inputs.bazel_startup_opts }} version
         echo "=== Bazel info ==="
