@@ -28,7 +28,7 @@ llvm.toolchain(
         "darwin-x86_64": "auto",
     },
     llvm_versions = {
-        "": "23.1.7",
+        "": "23.1.8",
         "darwin-aarch64": "23.1.5",
     },
 )
