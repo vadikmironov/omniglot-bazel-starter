@@ -119,6 +119,9 @@ The attributes of `remote_cc_toolchain`:
   is newer than the libstdc++ of the host. Keep `-lpthread` in your own list: glibc before
   2.34 (RHEL 8) has the thread functions in a separate library.
 
+The downloads work the same as `http_archive`: they use the login in `~/.netrc` (or in the file
+that the `NETRC` environment variable names) and the URL rewrites in `bazel_downloader.cfg`.
+
 In `copts`, `linkopts` and `link_libs`, `{repo}` is the root directory of the repo, and
 `{archive:<name>}` is the directory of an extra archive.
 
