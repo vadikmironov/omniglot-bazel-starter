@@ -23,18 +23,24 @@ bazel_dep(name = "rules_cc", version = "0.2.31")
 #
 bazel_dep(name = "rules_foreign_cc", version = "0.17.0")
 
-# One fix of ours against 0.17.0, not yet offered upstream:
+# Two fixes against 0.17.0:
 #
 #   postfixed_outputs cmake() matched declared outputs literally, so a build
 #                     whose library picks up a suffix (CMAKE_DEBUG_POSTFIX
 #                     under -c dbg) could not be named. Resolves the real file
 #                     from the CMake File API codemodel instead.
+#                     Ours, not yet offered upstream.
 #                     https://github.com/bazel-contrib/rules_foreign_cc/issues/1041
+#   env_paths         Tool paths in the toolchain's environment were relative to the
+#                     exec root, so the link wrapper of the llvm module on macOS
+#                     did not find clang++. An open upstream change.
+#                     https://github.com/bazel-contrib/rules_foreign_cc/pull/1581
 single_version_override(
     module_name = "rules_foreign_cc",
     patch_strip = 1,
     patches = [
         "//tools/cpp/patches:rules_foreign_cc_0.17.0_postfixed_outputs.patch",
+        "//tools/cpp/patches:rules_foreign_cc_0.17.0_env_paths.patch",
     ],
 )
 
