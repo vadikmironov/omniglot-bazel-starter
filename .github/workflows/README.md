@@ -11,7 +11,7 @@
 | **1** Build & test | Linux x64 (hermetic Clang and GCC), macOS ARM64 and x64 (hermetic Clang), Windows x64 and ARM64 (MSVC) | PR + push |
 | **1** Lint & coverage | clang-tidy (under Clang and GCC), GCC `-fanalyzer`, PMD/SpotBugs/ruff/ty/ESLint, the gazelle drift gates, the `MODULE.bazel.lock` and `pnpm-lock.yaml` freshness gates, coverage — Linux | PR + push |
 | **2** Compilation modes | the same platforms, without macOS x64, under `-c dbg` and `-c opt` | push to `main`, `workflow_dispatch`, or a PR labelled `ci-full-matrix` |
-| **3** Weekly | remote toolchains (`gcc_remote`, `clang_remote`, `java_17_remote_corretto_jdk`), the profiling workloads, the bootstrap integration suite | Sundays 03:00 UTC, `workflow_dispatch` |
+| **3** Weekly | remote toolchains (`gcc_remote`, `clang_remote`, `java_17_remote_corretto_jdk`), RHEL 8 (default toolchain, `gcc_host`, `gcc_remote`, `clang_remote`), the profiling workloads, the bootstrap integration suite | Sundays 03:00 UTC, `workflow_dispatch` |
 
 Preflight is split from the lint job so a formatting slip reports without waiting
 on full analysis. The compilation-mode tier is post-merge because the code has
@@ -36,6 +36,10 @@ Two further exclusions on Windows:
 The weekly remote-toolchain jobs are scoped per toolchain: the C++ ones cover the
 C++ modules, since the remote compilers link against the host glibc, while the
 remote JDK covers `//...`.
+
+The weekly RHEL 8 jobs run the tests and the lint tests of `//modules/...` in Red
+Hat's UBI 8.10 container. They use no cache: Bazel does not record the host in its
+cache keys, so results from Ubuntu could hide a tool that does not run on RHEL 8.
 
 ## Other behaviour
 
@@ -73,9 +77,8 @@ The command allowlist lives in `renovate-global.json5`; the tasks live in
 `/renovate.json`. A command that is not on the allowlist does not run.
 
 `custom.regex` is the LLVM release in `tools/cpp/llvm_segment.MODULE.bazel`, which
-no built-in manager reads. Renovate moves only `llvm_version`, which Linux uses.
-Its pull request lists what follows by hand: the macOS entry, the clang-format
-hook, and the release of the `llvm` module that the builds need.
+no built-in manager reads. Its pull request lists what follows by hand: the
+clang-format hook, and the release of the `llvm` module that the builds need.
 
 ### Setup
 

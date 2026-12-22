@@ -75,6 +75,52 @@ jobs:
         bazel_config: ${{ matrix.config }}
         targets: ${{ matrix.targets }}
 
+  # RHEL 8: glibc 2.28 (libpthread is separate from libc), system GCC 8, CMake
+  # installs to lib64. No remote or disk cache: action keys do not include the
+  # host, so results from Ubuntu would hide a tool that does not run here.
+  rhel8:
+    runs-on: ubuntu-latest
+    container: registry.access.redhat.com/ubi8/ubi:8.10
+    name: RHEL 8 (${{ matrix.config || 'default toolchain' }})
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # No compiler installed: the default toolchain must not need one.
+          - config: ''
+          - config: gcc_host
+            packages: gcc-toolset-13-gcc-c++
+          # Only the system GCC 8, which has no <span>: clang-tidy passes only
+          # with the C++ headers of the downloaded GCC.
+          - config: gcc_remote
+            packages: gcc-c++
+          # Has no libstdc++ of its own; it finds the one of the toolset.
+          - config: clang_remote
+            packages: gcc-toolset-13-gcc-c++
+
+    steps:
+    - name: Install packages
+      run: |
+        dnf -y --setopt=install_weak_deps=0 install git python3 ${{ matrix.packages }}
+        if [ -d /opt/rh/gcc-toolset-13 ]; then
+          echo /opt/rh/gcc-toolset-13/root/usr/bin >> "$GITHUB_PATH"
+        fi
+    - uses: actions/checkout@v7
+    - uses: bazel-contrib/setup-bazel@0.19.2
+      with:
+        # The container has no Bazelisk, unlike the runner images.
+        bazelisk-version: 1.x
+    - name: Build, test and lint
+      # The empty filter adds the lint tests, which .bazelrc leaves out.
+      run: >
+        bash .github/scripts/bazel.sh test
+        ${{ matrix.config && format('--config={0}', matrix.config) }}
+        --test_tag_filters=
+        //modules/...
+
   # Profiling is a local-only feature with no PR gate, so its capture paths are
   # the likeliest thing here to bit-rot: they hook framework internals upstream
   # is free to change (pytest-benchmark's PauseInstrumentation, the JFR
@@ -99,7 +145,7 @@ jobs:
   # failures into one issue instead of the Actions tab.
   report-failure:
     if: failure()
-    needs: [integration-linux, remote-toolchains, profiling]
+    needs: [integration-linux, remote-toolchains, rhel8, profiling]
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -117,8 +163,8 @@ jobs:
         existing=$(gh issue list --state open --label ci-weekly --json number --jq '.[0].number')
         body="The weekly run failed: $RUN_URL
 
-        Jobs cover the remote toolchains, the profiling workloads and the
-        bootstrap integration suite. None gate a merge, so this issue is the
+        Jobs cover the remote toolchains, RHEL 8, the profiling workloads and
+        the bootstrap integration suite. None gate a merge, so this issue is the
         only signal."
         if [ -n "$existing" ]; then
           gh issue comment "$existing" --body "$body"
