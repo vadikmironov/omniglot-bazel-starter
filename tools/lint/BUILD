@@ -43,12 +43,12 @@ native_binary(
             "@bazel_tools//src/conditions:linux_aarch64": "//tools/cpp/llvm:clang-tidy",
             "@bazel_tools//src/conditions:darwin_x86_64": "//tools/cpp/llvm:clang-tidy",
             "@bazel_tools//src/conditions:darwin_arm64": "//tools/cpp/llvm:clang-tidy",
-            # //tools/cpp/llvm has no Windows entry. As a workaround, you can download exes from
+            # //tools/cpp/llvm is not set up for Windows. As a workaround, you can download exes from
             # https://github.com/llvm/llvm-project/releases/tag/llvmorg-18.1.6 and make available locally.
             "@bazel_tools//src/conditions:windows_x64": "clang-tidy.exe",
         },
     ),
-    # On Linux, one LLVM program does the work of each tool: its name selects the tool.
+    # One LLVM program does the work of each tool: its name selects the tool.
     out = "clang-tidy",
 )
 # --- END lang:cpp ---

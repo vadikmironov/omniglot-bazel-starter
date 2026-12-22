@@ -97,6 +97,10 @@ common:windows --credential_helper_timeout=60s
 # Platform-specific C++ compiler flags
 build:linux --cxxopt=-std=c++23 --cxxopt=-Werror
 build:macos --cxxopt=-std=c++23 --cxxopt=-Werror
+# Archive with llvm-ar, not llvm-libtool-darwin: CMake (rules_foreign_cc) and the
+# build scripts of Rust crates call the archiver with the arguments of ar.
+# https://github.com/hermeticbuild/hermetic-llvm#usage-with-rust
+build:macos --@rules_cc//cc/toolchains/args/archiver_flags:use_libtool_on_macos=false
 # Include external-repo headers with -isystem so diagnostics in vendored
 # headers (e.g. googletest's char8_t conversions) don't fail our first-party
 # -Werror builds. Applied to both the target and exec configurations.
@@ -396,9 +400,10 @@ build:ci --color=yes
 # resolves llvm-cov/llvm-profdata from the cc_toolchain and emits LCOV.
 coverage --experimental_generate_llvm_lcov
 coverage --action_env=BAZEL_USE_LLVM_NATIVE_COVERAGE=1
-# The Linux Clang takes its coverage format from this flag. Without it, C++ falls
-# back to gcov and the Rust coverage is empty.
+# The hermetic Clang takes its coverage format from this flag. Without it, C++
+# falls back to gcov and the Rust coverage is empty.
 coverage:linux --experimental_use_llvm_covmap
+coverage:macos --experimental_use_llvm_covmap
 # GCC has only gcov, and stops at the flags of the LLVM format.
 coverage:gcc_hermetic --noexperimental_use_llvm_covmap
 # --- END feature:coverage lang:cpp ---
