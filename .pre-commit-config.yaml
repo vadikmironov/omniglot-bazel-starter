@@ -38,11 +38,10 @@ repos:
 
   # --- BEGIN lang:cpp,java ---
   # clang-format — Java and C++ formatting (uses .clang-format config)
-  # The rev follows llvm_versions in tools/cpp/llvm_segment.MODULE.bazel. The
-  # mirror stops at 23.1.5 (macOS's version), which formats this repo the same
-  # as 23.1.7 (Linux's).
+  # The rev follows llvm_versions in tools/cpp/llvm_segment.MODULE.bazel: Linux's
+  # 23.1.8, which formats this repo the same as 23.1.5 (macOS's).
   - repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: v23.1.5
+    rev: v23.1.8
     hooks:
       - id: clang-format
         types_or: [c, c++, java]

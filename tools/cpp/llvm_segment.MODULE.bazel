@@ -19,8 +19,8 @@ bazel_dep(name = "toolchains_llvm", version = "1.15.0")
 # from Ubuntu 26.04, bazel-contrib/toolchains_llvm#657) and of 23.1.0-23.1.2
 # Ubuntu 22.04's ICU 70 (llvm/llvm-project#215764). LLVM 23's bundled lld is
 # broken against current macOS SDKs (fixed in LLVM 24), so Darwin uses Xcode's.
-# LLVM publishes no macOS build of 23.1.6 or 23.1.7, so macOS stays on 23.1.5
-# (https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7).
+# LLVM publishes no macOS build of 23.1.6 to 23.1.8, so macOS stays on 23.1.5
+# (https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.8).
 llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
 llvm.toolchain(
     linker = {
@@ -28,7 +28,7 @@ llvm.toolchain(
         "darwin-x86_64": "auto",
     },
     llvm_versions = {
-        "": "23.1.7",
+        "": "23.1.8",
         "darwin-aarch64": "23.1.5",
     },
 )
