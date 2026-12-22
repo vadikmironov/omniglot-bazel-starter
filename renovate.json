@@ -131,12 +131,6 @@
       "allowedVersions": "<7.29.0"
     },
     {
-      "description": "rules_cc stays below 0.2.30, which drops the macOS libtool flags from unix_cc_toolchain_config. toolchains_llvm builds its toolchain on that config, so every macOS static library fails with \"-o option: must be specified\". Lift once toolchains_llvm handles 0.2.30; its own update to it fails the same way.",
-      "matchManagers": ["bazel-module"],
-      "matchPackageNames": ["rules_cc"],
-      "allowedVersions": "<0.2.30"
-    },
-    {
       "description": "gazelle skips 0.55.0. On a Windows checkout (CRLF line endings), its go_deps keeps a carriage return on each go.sum line, so the same sum from two go.sum files does not match (\"Conflicting sums for Go module ...\"). The fix is in gazelle after 0.55.0. Drop this rule when the update to the next release passes on Windows.",
       "matchManagers": ["bazel-module"],
       "matchPackageNames": ["gazelle"],
