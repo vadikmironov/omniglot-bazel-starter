@@ -16,6 +16,7 @@ host_cc_discovery.bzl, with the instance's copts); refresh after host header
 changes with `bazel fetch --configure --force`.
 """
 
+load("@bazel_tools//tools/build_defs/repo:utils.bzl", "get_auth")
 load(":host_cc_discovery.bzl", "EXTRA_INCLUDE_DIRS", "cxx_include_flags", "probe_include_dirs")
 
 _CXX_DRIVERS = {
@@ -151,6 +152,7 @@ def _remote_cc_toolchain_impl(ctx):
         sha256 = ctx.attr.sha256,
         stripPrefix = ctx.attr.strip_prefix,
         output = _MAIN_DIR,
+        auth = get_auth(ctx, ctx.attr.urls),
     )
     for archive_name, extra in extras.items():
         ctx.download_and_extract(
@@ -158,6 +160,7 @@ def _remote_cc_toolchain_impl(ctx):
             sha256 = extra.sha256,
             stripPrefix = extra.strip_prefix,
             output = archive_name,
+            auth = get_auth(ctx, extra.urls),
         )
     for link_name, target in ctx.attr.symlinks.items():
         ctx.symlink(_MAIN_DIR + "/bin/" + target, _MAIN_DIR + "/bin/" + link_name)
