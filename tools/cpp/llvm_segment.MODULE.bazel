@@ -16,6 +16,24 @@ llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
 llvm.version(llvm_version = "23.1.8")
 use_repo(llvm, "llvm-project")
 
+# The macOS SDK has only the frameworks in this list, which replaces the default one.
+# CoreServices is for the GNU tools (m4), and CFNetwork is a part of it. Add the
+# frameworks that your own code needs.
+# https://github.com/hermeticbuild/hermetic-llvm/blob/v0.8.28/extensions/osx.bzl
+osx = use_extension("@llvm//extensions:osx.bzl", "osx")
+osx.frameworks(
+    names = [
+        "CFNetwork",
+        "CoreFoundation",
+        "CoreServices",
+        "Foundation",
+        "Kernel",
+        "OSLog",
+        "Security",
+        "SystemConfiguration",
+    ],
+)
+
 # Each host builds for itself only. Not `:all`, which also adds libc++ to the
 # targets that the GCC toolchains build.
 # https://github.com/hermeticbuild/hermetic-llvm#registering-a-subset-of-all-toolchains
