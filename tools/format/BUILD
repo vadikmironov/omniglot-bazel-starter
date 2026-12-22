@@ -10,6 +10,10 @@
 load("@aspect_rules_lint//format:defs.bzl", "format_multirun")
 
 # --- END lang:core ---
+# --- BEGIN lang:java ---
+load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
+
+# --- END lang:java ---
 # --- BEGIN lang:js ---
 load("@npm//:prettier/package_json.bzl", prettier_bin = "bin")
 
@@ -19,7 +23,6 @@ load("@rules_java//java:defs.bzl", "java_binary")
 
 # --- END exclude ---
 # --- BEGIN lang:java ---
-load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 # --- END lang:java ---
