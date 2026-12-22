@@ -17,6 +17,8 @@ cmake(
         # project; we only need the library.
         "FMT_TEST": "OFF",
         "FMT_DOC": "OFF",
+        # Red Hat systems install to lib64 by default.
+        "CMAKE_INSTALL_LIBDIR": "lib",
     },
     lib_source = "@fmt_src//:all_srcs",
     # Below block is not strictly required and is only added to demonstrate a

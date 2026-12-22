@@ -114,9 +114,10 @@ The attributes of `remote_cc_toolchain`:
   when it probes the builtin include directories, so that the probe finds the same headers
   as the build.
 - `linkopts`: flags for each link action.
-- `link_libs`: libraries for each link action. The default is `["-lstdc++", "-lm"]`. Use
-  `-l:libstdc++.a` when the libstdc++ of the compiler is newer than the libstdc++ of the
-  host.
+- `link_libs`: libraries for each link action. The default is
+  `["-lstdc++", "-lm", "-lpthread"]`. Use `-l:libstdc++.a` when the libstdc++ of the compiler
+  is newer than the libstdc++ of the host. Keep `-lpthread` in your own list: glibc before
+  2.34 (RHEL 8) has the thread functions in a separate library.
 
 In `copts`, `linkopts` and `link_libs`, `{repo}` is the root directory of the repo, and
 `{archive:<name>}` is the directory of an extra archive.
@@ -135,6 +136,13 @@ tool location (mirroring rules_cc's `unix_cc_configure.bzl`), and `toolchain_con
 consumes the probed values. After upgrading a host compiler, refresh with
 `bazel fetch --configure --force`. The same convention backs the host Python and Java toolchains
 (`tools/python/toolchains/host_python_discovery.bzl`, `tools/java/toolchains/host_jdk_discovery.bzl`).
+
+The probe also gives the directories of the C++ standard library headers. The host and
+remote toolchains add them to each C++ compile as `-nostdinc++ -isystem<dir>`. The compiler
+finds the same headers in the same order without these flags, but clang-tidy does not: it
+gets only the flags of the toolchain, and it finds only a GCC in a standard location, such as
+`/usr` or `/opt/rh`. For a GCC in a different location, clang-tidy without these flags uses
+the headers of the system GCC. On RHEL 8 that is GCC 8, which has no `<span>` or `<ranges>`.
 
 ## Hermetic toolchains (the production defaults)
 

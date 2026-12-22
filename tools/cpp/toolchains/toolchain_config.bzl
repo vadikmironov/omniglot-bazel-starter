@@ -30,6 +30,14 @@ all_compile_actions = [
     ACTION_NAMES.clif_match,
 ]
 
+all_cxx_compile_actions = [
+    ACTION_NAMES.linkstamp_compile,
+    ACTION_NAMES.cpp_compile,
+    ACTION_NAMES.cpp_header_parsing,
+    ACTION_NAMES.cpp_module_compile,
+    ACTION_NAMES.clif_match,
+]
+
 def _impl(ctx):
     drivers = _DRIVERS[ctx.attr.family]
     tool_path_prefix = ctx.attr.tool_bin_dir
@@ -111,6 +119,19 @@ def _impl(ctx):
                 ),
             ],
         ))
+    if ctx.attr.cxx_compile_flags:
+        # Not in default_compile_flags: Bazel puts that feature first, and the C++
+        # header dirs must come after the include dirs of the external repos.
+        features.append(feature(
+            name = "default_cxx_compile_flags",
+            enabled = True,
+            flag_sets = [
+                flag_set(
+                    actions = all_cxx_compile_actions,
+                    flag_groups = [flag_group(flags = ctx.attr.cxx_compile_flags)],
+                ),
+            ],
+        ))
 
     return cc_common.create_cc_toolchain_config_info(
         ctx = ctx,
@@ -143,6 +164,10 @@ cc_toolchain_config = rule(
             doc = "A free-form name for the toolchain, used as its identifier, " +
                   "`compiler` and `target_cpu`, e.g. 'gcc_host_local'.",
         ),
+        "cxx_compile_flags": attr.string_list(
+            doc = "Flags added to every C++ compile action, after the include dirs of the " +
+                  "target, but not to C compiles: the result of cxx_include_flags().",
+        ),
         "family": attr.string(
             mandatory = True,
             values = _DRIVERS.keys(),
@@ -152,7 +177,8 @@ cc_toolchain_config = rule(
             doc = "Flags added to every link action, before link_libs.",
         ),
         "link_libs": attr.string_list(
-            default = ["-lstdc++", "-lm"],
+            # glibc before 2.34 (RHEL 8) has the thread functions in libpthread.
+            default = ["-lstdc++", "-lm", "-lpthread"],
             doc = "Libraries added to every link action, e.g. `-l:libstdc++.a` for a " +
                   "static libstdc++.",
         ),

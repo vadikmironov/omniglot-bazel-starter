@@ -111,6 +111,7 @@ remote_cc_toolchain(
     link_libs = [
         "-l:libstdc++.a",
         "-lm",
+        "-lpthread",
     ],
     sha256 = "f6dcc3815299a23b2b4372223c4ca5f1b5a0543ed097d57eb67e0753b7c484e0",
     strip_prefix = "xpack-gcc-15.2.0-1",

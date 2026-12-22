@@ -16,7 +16,7 @@ host_cc_discovery.bzl, with the instance's copts); refresh after host header
 changes with `bazel fetch --configure --force`.
 """
 
-load(":host_cc_discovery.bzl", "EXTRA_INCLUDE_DIRS", "probe_include_dirs")
+load(":host_cc_discovery.bzl", "EXTRA_INCLUDE_DIRS", "cxx_include_flags", "probe_include_dirs")
 
 _CXX_DRIVERS = {
     "clang": "clang++",
@@ -48,6 +48,7 @@ cc_toolchain_config(
     builtin_include_directories = {include_dirs},
     compile_flags = {compile_flags},
     compiler_flavour_name = {name},
+    cxx_compile_flags = {cxx_compile_flags},
     family = {family},
     link_flags = {link_flags},
     link_libs = {link_libs},
@@ -172,6 +173,7 @@ def _remote_cc_toolchain_impl(ctx):
     if not include_dirs:
         fail("could not probe builtin include dirs from downloaded {} (host linux/{}). ".format(cxx, arch) +
              "The archive may be for another arch, or the host may lack the libc headers.")
+    cxx_compile_flags = cxx_include_flags(ctx, cxx, include_dirs, compile_flags)
 
     # The probed dirs mix repo-internal paths (the compiler's own headers) with
     # host paths (/usr/include). Also declare the realpath of each, so include
@@ -188,6 +190,7 @@ def _remote_cc_toolchain_impl(ctx):
         arch = arch,
         compile_flags = repr(compile_flags),
         cpu = _ARCH_TO_CPU_CONSTRAINT[arch],
+        cxx_compile_flags = repr(cxx_compile_flags),
         family = repr(ctx.attr.family),
         identifier = repr(name + "_toolchain"),
         include_dirs = repr(dirs),
@@ -216,7 +219,8 @@ remote_cc_toolchain = repository_rule(
             doc = "Compiler family: the driver names (clang/clang++ or gcc/g++) in bin/.",
         ),
         "link_libs": attr.string_list(
-            default = ["-lstdc++", "-lm"],
+            # glibc before 2.34 (RHEL 8) has the thread functions in libpthread.
+            default = ["-lstdc++", "-lm", "-lpthread"],
             doc = "Libraries for every link action, e.g. `-l:libstdc++.a` for a static " +
                   "libstdc++. Placeholders as for copts.",
         ),
