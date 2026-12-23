@@ -115,6 +115,7 @@ build_test(
     ],
 )
 
+# --- BEGIN exclude ---
 # =========================================================================
 # Tier 1b: Real module publish target build tests
 #
@@ -154,6 +155,7 @@ build_test(
         "//modules/rust_app:publish_image",
     ],
 )
+# --- END exclude ---
 
 # =========================================================================
 # Tier 2: Shell tests
@@ -193,4 +195,11 @@ py_test(
     size = "small",
     srcs = ["test_docker_login_helper.py"],
     data = ["//tools/publish:docker_login_helper.py"],
+)
+
+py_test(
+    name = "test_image_push",
+    size = "small",
+    srcs = ["test_image_push.py"],
+    data = [":test_image_publish"],
 )

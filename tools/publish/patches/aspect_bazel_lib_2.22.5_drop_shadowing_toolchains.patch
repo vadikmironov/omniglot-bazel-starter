@@ -11,10 +11,13 @@ Port of the upstream fix, released in 2.22.7:
 https://github.com/bazel-contrib/bazel-lib/issues/1312
 https://github.com/bazel-contrib/bazel-lib/pull/1313
 
+The coreutils() call stays: rules_js 1.40.0, which rules_lint selects in a
+repository without JavaScript, imports the repository that it creates.
+
 diff --git a/MODULE.bazel b/MODULE.bazel
 --- a/MODULE.bazel
 +++ b/MODULE.bazel
-@@ -25,23 +25,17 @@
+@@ -25,23 +25,18 @@
  bazel_dep(name = "tar.bzl", version = "0.5.1")
  
  bazel_lib_toolchains = use_extension("@aspect_bazel_lib//lib:extensions.bzl", "toolchains")
@@ -22,7 +25,7 @@ diff --git a/MODULE.bazel b/MODULE.bazel
 -bazel_lib_toolchains.copy_to_directory()
  bazel_lib_toolchains.jq()
  bazel_lib_toolchains.yq()
--bazel_lib_toolchains.coreutils()
+ bazel_lib_toolchains.coreutils()
  bazel_lib_toolchains.tar()
  bazel_lib_toolchains.zstd()
  bazel_lib_toolchains.expand_template()

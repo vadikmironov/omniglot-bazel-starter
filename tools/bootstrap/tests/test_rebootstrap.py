@@ -860,6 +860,7 @@ class TestComputePruneSet(_ScaffoldHarness):
             "tools/publish",
             ".publish.toml",
             "tools/publish/BUILD",
+            "tools/publish/tests/BUILD",
             # lint-owned: the gazelle extension is enumerated file-by-file (no
             # verbatim directory), so each composite file is owned individually.
             "tools/lint/linters.bzl",

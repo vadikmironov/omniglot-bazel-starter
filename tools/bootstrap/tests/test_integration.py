@@ -518,11 +518,12 @@ _FEATURE_HELLO_CREATORS: dict[str, Callable[[Path], None]] = {
     "electron": _create_electron_hello,
 }
 
-# The tests that ship in a tool directory, by language or feature. They need
-# packages from the pnpm lock, so a scaffold must be able to run them.
+# The tests that ship in a tool directory, by language or feature. A scaffold
+# must be able to run them.
 _SHIPPED_TESTS: dict[str, str] = {
     "js": "//tools/js/...",
     "electron": "//tools/electron/...",
+    "publish": "//tools/publish/...",
 }
 
 
@@ -754,6 +755,18 @@ class TestIntegration(unittest.TestCase):
             f"bazel test failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
         )
 
+    def _assert_publish_gen(self, workspace: Path) -> None:
+        """bazel run //:publish_gen must add the publish targets that the build then covers."""
+        result = _bazel(workspace, "run", "//:publish_gen")
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"publish_gen failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
+        )
+        for module in ("hello_go", "hello_py"):
+            build = (workspace / "modules" / module / "BUILD").read_text()
+            self.assertIn('name = "publish_image"', build, module)
+
     def _assert_module_lock_is_whole(self, workspace: Path) -> None:
         """The check a repo's CI runs: no module extension has a stale or missing entry."""
         result = _bazel(workspace, "mod", "deps", "--lockfile_mode=error")
@@ -844,6 +857,12 @@ class TestIntegration(unittest.TestCase):
                 self.assertEqual("electron@" in lock, "electron" in features, "the `electron` package in the lock")
                 _log(f"[{name}] pnpm lock OK ({time.monotonic() - t0:.1f}s)")
 
+            if "publish" in features:
+                _log(f"[{name}] publish_gen …")
+                t0 = time.monotonic()
+                self._assert_publish_gen(workspace)
+                _log(f"[{name}] publish_gen OK ({time.monotonic() - t0:.1f}s)")
+
             _log(f"[{name}] build …")
             t0 = time.monotonic()
             self._assert_bazel_build(workspace)
@@ -904,6 +923,10 @@ class TestIntegration(unittest.TestCase):
     def test_js_electron(self) -> None:
         """The electron feature on top of js: the app directory builds."""
         self._run_full_check({"js"}, {"electron"})
+
+    def test_python_go_publish(self) -> None:
+        """The publish feature without C++ and js: publish targets, images and mint."""
+        self._run_full_check({"python", "go"}, {"publish"})
 
     # Multi-language subsets cover cross-language integration via the positive
     # build/test only (lint-negative is single-language, see _run_full_check).
