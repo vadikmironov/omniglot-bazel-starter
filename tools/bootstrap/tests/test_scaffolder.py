@@ -100,6 +100,8 @@ _BAZELRC_REPO_RE = re.compile(r"(?<![\w@])@@?([A-Za-z0-9_.+~-]+)//")
 # a repo rule's name, or a use_repo() argument.
 _MODULE_REPO_NAME_RE = re.compile(r"\b(?:name|repo_name)\s*=\s*\"([^\"]+)\"")
 _MODULE_USE_REPO_RE = re.compile(r"use_repo\(([^)]*)\)", re.S)
+# The package of an absolute label in a BUILD or .bzl file.
+_PACKAGE_LABEL_RE = re.compile(r"\"//(?!visibility:)([\w/.-]+)[:\"]")
 
 
 def _visible_repos(target: Path) -> set[str]:
@@ -495,6 +497,12 @@ class TestScaffolder(unittest.TestCase):
         module_bazel = (target / "MODULE.bazel").read_text()
         self.assertIn("publish_segment.MODULE.bazel", module_bazel)
         self.assertIn('name = "publish_gen"', (target / "BUILD").read_text())
+        # A label of a package that the selection does not ship breaks `bazel build //...`.
+        publish = target / "tools" / "publish"
+        for path in [*publish.rglob("BUILD"), *publish.rglob("*.bzl")]:
+            code = "\n".join(line.split("#", 1)[0] for line in path.read_text().splitlines())
+            for package in _PACKAGE_LABEL_RE.findall(code):
+                self.assertTrue((target / package / "BUILD").is_file(), f"{path.relative_to(target)}: //{package}")
 
     def _assert_lint_absent(self, target: Path) -> None:
         """Lint feature off: no tools/lint/gazelle dir, no lint_gen rule."""

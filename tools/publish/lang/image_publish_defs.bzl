@@ -24,7 +24,7 @@ load("@tar.bzl", "mutate", "tar")
 # platform during oci_image analysis lets the alias resolve on any host
 # (notably darwin CI runners) and keeps the produced image consistent
 # with the deployment target.
-_IMAGE_TARGET_PLATFORM = "//tools/cpp/toolchains:x86_64_linux_platform"
+_IMAGE_TARGET_PLATFORM = "//tools/publish:image_platform"
 
 # Placeholder expanded at macro evaluation with the elements of
 # runtime_args. Allowed at most once per entrypoint.
@@ -142,6 +142,8 @@ def _wrapper_script_content(name, artifact_id, package):
         "\"${RUNFILES}/_main/tools/publish/docker_login_helper\" --registry=\"${REGISTRY_HOST}\"",
         "",
         "echo \"Pushing ${REPOSITORY}:${PUBLISH_VERSION}\" >&2",
+        # The oci_push launcher has no runfiles tree of its own here.
+        "export RUNFILES_DIR=\"${RUNFILES}\"",
         "exec \"${RUNFILES}/" + push_runfiles_path + "\" \\",
         "    --repository=\"${REPOSITORY}\" \\",
         "    --tag=\"${PUBLISH_VERSION}\" \\",
