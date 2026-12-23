@@ -76,15 +76,16 @@ bazel run //tools/publish:mint -- --mode dev --include-pub-targets all --dry-run
 5. **Execute** — for each module, runs the artifact track (`:publish`) first, then the image track (`:publish_image`) if discovered. Both invocations carry `PUBLISH_VERSION` and `PUBLISH_MODE`. `--include-pub-targets` selects which track(s) to invoke.
 
 In release mode, mint additionally:
-- Validates the branch exists on the remote
-- Creates a secure worktree at the branch tip
+- Validates that `origin/<branch>` exists in the local clone (run `git fetch` first)
+- Creates a secure worktree at the branch tip and builds in the directory of the Bazel workspace in it
+- Stops before tagging if the branch does not contain the workspace
 - Tags locally before building
 - Pushes tags only after all publishes succeed
 - Cleans up tags and worktree on failure
 
 ## Version Configuration (`.publish.toml`)
 
-Version schemas and component grouping are configured in `.publish.toml` at the repo root.
+Version schemas and component grouping are configured in `.publish.toml` at the root of the Bazel workspace.
 
 ### Version Schemas
 
@@ -159,6 +160,9 @@ modules = ["//modules/java_lib", "//modules/java_app"]
 [components]
 independent = ["//modules/cpp_library"]
 ```
+
+Version tags belong to the whole git repository. If it holds other projects too, put your
+modules in component sets with names that no other project uses.
 
 ### Release Placeholders
 

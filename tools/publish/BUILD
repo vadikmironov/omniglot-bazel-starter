@@ -119,10 +119,7 @@ py_library(
     name = "mint_lib",
     srcs = glob(
         ["src/**/*.py"],
-        exclude = [
-            "src/mint/__main__.py",
-            "src/mint/cli.py",
-        ],
+        exclude = ["src/mint/__main__.py"],
     ),
     imports = ["src"],
     visibility = ["//tools/publish:__subpackages__"],
@@ -130,10 +127,7 @@ py_library(
 
 py_binary(
     name = "mint",
-    srcs = [
-        "src/mint/__main__.py",
-        "src/mint/cli.py",
-    ],
+    srcs = ["src/mint/__main__.py"],
     data = ["//:.publish.toml"],
     imports = ["src"],
     main = "src/mint/__main__.py",

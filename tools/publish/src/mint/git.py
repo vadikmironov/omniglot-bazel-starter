@@ -49,6 +49,21 @@ def get_git_commit(cwd: Path | None = None) -> str:
     return result.stdout.strip()
 
 
+def get_workspace_subdir(cwd: Path | None = None) -> str:
+    """Return the path of cwd below the git top level.
+
+    Ends with a slash (e.g. "backend/"), or is empty at the top level.
+    """
+    result = subprocess.run(
+        ["git", "rev-parse", "--show-prefix"],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=cwd,
+    )
+    return result.stdout.removesuffix("\n")
+
+
 def create_tag(tag: str, cwd: Path | None = None) -> None:
     """Create a lightweight local tag."""
     subprocess.run(["git", "tag", "--", tag], capture_output=True, text=True, check=True, cwd=cwd)
