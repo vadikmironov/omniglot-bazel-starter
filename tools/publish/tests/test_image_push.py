@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -54,7 +55,7 @@ class _Registry(BaseHTTPRequestHandler):
                 media_type = "application/vnd.oci.image.manifest.v1+json"
                 self._reply(200, found, Content_Type=media_type, Docker_Content_Digest=_digest(found))
         elif self.command == "POST":
-            self._reply(202, Location=f"{url.path}{len(self.content)}-{threading.get_ident()}")
+            self._reply(202, Location=f"{url.path}{uuid.uuid4()}")
         elif self.command == "PATCH":
             self.content[url.path] = body
             self._reply(202, Location=url.path)
