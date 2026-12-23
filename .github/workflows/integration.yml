@@ -80,7 +80,7 @@ jobs:
   # host, so results from Ubuntu would hide a tool that does not run here.
   rhel8:
     runs-on: ubuntu-latest
-    container: registry.access.redhat.com/ubi8/ubi:8.10
+    container: registry.access.redhat.com/ubi8/ubi:8.10-1798009016
     name: RHEL 8 (${{ matrix.config || 'default toolchain' }})
     permissions:
       contents: read
