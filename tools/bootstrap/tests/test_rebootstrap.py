@@ -1413,6 +1413,55 @@ class TestIgnoredFilesStayBehind(_ScaffoldHarness):
         self.assertTrue((dst / "stray.pyc").is_file())
 
 
+class TestGitRepository(_ScaffoldHarness):
+    """The target gets a repository of its own only when none holds it already."""
+
+    def _git(self, repo: Path, *args: str) -> str:
+        command = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args]
+        return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()  # noqa: S603
+
+    def _outer_repo(self) -> Path:
+        repo = self._fresh_target()
+        self._git(repo, "init", "-q", "-b", "trunk")
+        (repo / ".gitignore").write_text("scratch/\n")
+        self._git(repo, "add", ".")
+        self._git(repo, "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init")
+        return repo
+
+    def test_directory_outside_a_repository_is_initialised(self) -> None:
+        target = self._fresh_target() / "new"
+        self._scaffold_into(target, {"python"})
+        self.assertTrue((target / ".git").is_dir())
+        self.assertEqual(self._git(target, "symbolic-ref", "--short", "HEAD"), "main")
+
+    def test_subdirectory_of_a_repository_gets_no_nested_one(self) -> None:
+        repo = self._outer_repo()
+        self._scaffold_into(repo / "sub", {"python"})
+        self.assertFalse((repo / "sub/.git").exists())
+        # With an empty nested repository this command fails.
+        self._git(repo, "add", "-A")
+        self.assertIn("sub/MODULE.bazel", self._git(repo, "ls-files").splitlines())
+
+    def test_subdirectory_of_a_linked_worktree_gets_no_nested_one(self) -> None:
+        repo = self._outer_repo()
+        worktree = self._fresh_target() / "worktree"
+        self._git(repo, "worktree", "add", "-q", str(worktree))
+        self._scaffold_into(worktree / "sub", {"python"})
+        self.assertFalse((worktree / "sub/.git").exists())
+
+    def test_directory_that_the_repository_ignores_gets_its_own(self) -> None:
+        repo = self._outer_repo()
+        self._scaffold_into(repo / "scratch/new", {"python"})
+        self.assertTrue((repo / "scratch/new/.git").is_dir())
+
+    def test_root_of_a_repository_is_left_as_it_is(self) -> None:
+        repo = self._outer_repo()
+        head = self._git(repo, "rev-parse", "HEAD")
+        self._scaffold_into(repo, {"python"})
+        self.assertEqual(self._git(repo, "rev-parse", "HEAD"), head)
+        self.assertEqual(self._git(repo, "symbolic-ref", "--short", "HEAD"), "trunk")
+
+
 class TestFeatureRemovers(_ScaffoldHarness):
     """feature_remover_commands — which deselected features get a teardown pass."""
 

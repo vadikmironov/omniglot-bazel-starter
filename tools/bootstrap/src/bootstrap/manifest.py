@@ -360,7 +360,7 @@ def compute_prune_set(
 
 
 def _git(source_root: Path, *args: str) -> str | None:
-    """Run a read-only git command in *source_root*, or None if it can't."""
+    """Output of a read-only git command in *source_root*, or None if it fails."""
     try:
         result = subprocess.run(  # noqa: S603
             ["git", "-C", str(source_root), *args],  # noqa: S607
@@ -399,6 +399,18 @@ def starter_revision(source_root: Path) -> str | None:
     if not head:
         return None
     return f"{head}-dirty" if _git(source_root, "status", "--porcelain") else head
+
+
+def enclosing_work_tree(path: Path) -> str | None:
+    """The root of the git work tree that *path* belongs to, *path* included.
+
+    None when there is none, and when that work tree ignores *path*: the
+    directory then lies inside a repository without being a part of it.
+    """
+    root = _git(path, "rev-parse", "--show-toplevel")
+    if not root or _git(path, "check-ignore", "--quiet", str(path)) is not None:
+        return None
+    return root
 
 
 def file_fingerprint(path: Path) -> str | None:

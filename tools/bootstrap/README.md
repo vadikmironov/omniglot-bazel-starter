@@ -39,7 +39,7 @@ After you confirm the review screen, it:
 
 1. Copies a **filtered** subset of this repo — only the files and tool dirs for the selected languages and features — into the target directory.
 2. Generates a starter `README.md` — initial Bazelisk install, common repo commands, and other useful information on developer's setup. Its intro is a user-managed region you can edit; a re-bootstrap refreshes the rest but keeps your intro.
-3. Rewrites the module name everywhere and `git init`s the result.
+3. Rewrites the module name everywhere, and runs `git init` in the target directory if no git repository holds it already.
 4. Optionally refreshes dependency lock files for the selected languages (needs network + Bazel).
 5. Runs per-feature finalizers (`lint_gen`, `publish_gen`), then formats the generated repo with its own `//:buildifier.fix` and `//tools/format:format`.
 6. If you accepted step 4, refreshes `MODULE.bazel.lock` as a whole with `bazel mod deps --lockfile_mode=update`. Each step before it refreshes only the entries of the module extensions that it evaluates. The tool repeats the refresh until `bazel mod deps --lockfile_mode=error` accepts the lock.

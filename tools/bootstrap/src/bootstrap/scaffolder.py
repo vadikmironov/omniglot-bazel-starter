@@ -25,6 +25,7 @@ from bootstrap.manifest import (
     compute_orphans,
     effective_excluded_files,
     effective_features,
+    enclosing_work_tree,
     feature_npm_packages,
     infer_orphans,
     read_bootstrap_inventory,
@@ -296,9 +297,13 @@ def scaffold_repo(
         target_path, module_dir, selected_languages, selected_features, source_root, files=files, orphans=orphans
     )
 
-    # 8. Git init
-    print("  Initializing git repository...")
-    subprocess.run(["git", "init", "-b", "main"], cwd=target_path, check=True, capture_output=True)  # noqa: S607
+    # 8. Git init, unless a repository holds the target already. A nested one
+    #    without a commit makes `git add` fail in the outer repository.
+    if work_tree := enclosing_work_tree(target_path):
+        print(f"  Using the git repository at {work_tree}")
+    else:
+        print("  Initializing git repository...")
+        subprocess.run(["git", "init", "-b", "main"], cwd=target_path, check=True, capture_output=True)  # noqa: S607
     return ScaffoldResult(files=files, orphans=orphans)
 
 
