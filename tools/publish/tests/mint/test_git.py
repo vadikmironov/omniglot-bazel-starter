@@ -14,6 +14,7 @@ from mint.git import (
     get_git_commit,
     get_git_count,
     get_last_tag,
+    get_workspace_subdir,
     parse_tag_version,
     tag_version_string,
     validate_branch_exists,
@@ -144,6 +145,26 @@ class TestGetGitCommit(unittest.TestCase):
         _commit(self.repo, "new")
         commit2 = get_git_commit(cwd=self.repo)
         self.assertNotEqual(commit1, commit2)
+
+
+class TestGetWorkspaceSubdir(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp()
+        self.repo = Path(self.tmpdir) / "repo"
+        self.workspace = self.repo / "services" / "my api"
+        self.workspace.mkdir(parents=True)
+        _init_repo(self.repo)
+
+    def test_top_level(self):
+        self.assertEqual(get_workspace_subdir(cwd=self.repo), "")
+
+    def test_subdirectory(self):
+        self.assertEqual(get_workspace_subdir(cwd=self.workspace), "services/my api/")
+
+    def test_through_symlink(self):
+        link = Path(self.tmpdir) / "link"
+        link.symlink_to(self.workspace)
+        self.assertEqual(get_workspace_subdir(cwd=link), "services/my api/")
 
 
 class TestCreateDeleteTag(unittest.TestCase):

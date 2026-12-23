@@ -1,6 +1,6 @@
 """Tests for mint.engine module.
 
-Uses real temporary git repos for build_plan tests.
+Uses real temporary git repos for build_plan and release tests.
 """
 
 import io
@@ -384,6 +384,109 @@ class TestExecutePlan(unittest.TestCase):
             execute_plan(plan, include=INCLUDE_IMAGES)
         self.assertEqual(mock_run.call_count, 1)
         mock_run.assert_called_with("//modules/java_app:publish_image", "1.0.0", "dev", cwd=None)
+
+
+# ── execute_plan: release mode ───────────────────────────────────────
+
+
+class TestExecuteRelease(unittest.TestCase):
+    def setUp(self):
+        tmpdir = Path(tempfile.mkdtemp())
+        self.remote = tmpdir / "remote.git"
+        self.repo = tmpdir / "repo"
+        self.repo.mkdir()
+        _init_repo(self.repo)
+        subprocess.run(["git", "init", "--bare", "-b", "main", str(self.remote)], capture_output=True, check=True)
+        subprocess.run(["git", "remote", "add", "origin", str(self.remote)], cwd=self.repo, check=True)
+        self._push()
+
+    def _push(self) -> None:
+        subprocess.run(["git", "push", "origin", "main"], cwd=self.repo, capture_output=True, check=True)
+
+    def _add_workspace(self, subdir: str) -> Path:
+        """Commit a Bazel workspace whose MODULE.bazel names its directory."""
+        workspace = self.repo / subdir
+        workspace.mkdir(parents=True, exist_ok=True)
+        (workspace / "MODULE.bazel").write_text(subdir)
+        _commit(self.repo, f"add-{subdir.replace('/', '-')}")
+        return workspace
+
+    def _release(self, workspace: Path) -> list[tuple[str, str]]:
+        """Release //modules/a; return each target run and the workspace it ran in."""
+        plan = PublishPlan(
+            mode="release",
+            branch="main",
+            groups=[
+                GroupPlan(
+                    tag_prefix="",
+                    modules=["//modules/a"],
+                    raw_version="1.0.0",
+                    formatted_version="1.0.0",
+                    tag="v1.0.0",
+                ),
+            ],
+        )
+        runs = []
+
+        def record(target: str, _version: str, _mode: str, cwd: Path) -> None:
+            runs.append((target, (cwd / "MODULE.bazel").read_text()))
+
+        with (
+            patch("mint.engine._bazel_target_exists", side_effect=lambda _, cwd: (cwd / "MODULE.bazel").is_file()),
+            patch("mint.engine._run_publish", side_effect=record),
+            redirect_stdout(io.StringIO()),
+        ):
+            execute_plan(plan, include=INCLUDE_ALL, cwd=workspace)
+        return runs
+
+    def _tags(self, repo: Path) -> list[str]:
+        result = subprocess.run(["git", "tag"], cwd=repo, capture_output=True, text=True, check=True)
+        return result.stdout.split()
+
+    def test_workspace_at_top_level(self):
+        workspace = self._add_workspace(".")
+        self._push()
+        runs = self._release(workspace)
+        self.assertEqual(runs, [("//modules/a:publish", "."), ("//modules/a:publish_image", ".")])
+        self.assertEqual(self._tags(self.remote), ["v1.0.0"])
+
+    def test_workspace_in_subdirectory(self):
+        # The outer repository is a Bazel workspace too, and must not be used.
+        self._add_workspace(".")
+        workspace = self._add_workspace("services/api")
+        self._push()
+        # The release must not see changes that are only in the working tree.
+        (workspace / "MODULE.bazel").write_text("not committed")
+        runs = self._release(workspace)
+        self.assertEqual(
+            runs,
+            [("//modules/a:publish", "services/api"), ("//modules/a:publish_image", "services/api")],
+        )
+        self.assertEqual(self._tags(self.remote), ["v1.0.0"])
+
+    def test_workspace_reached_through_symlink(self):
+        workspace = self._add_workspace("services/api")
+        self._push()
+        link = self.repo.parent / "link"
+        link.symlink_to(workspace)
+        runs = self._release(link)
+        self.assertEqual([where for _, where in runs], ["services/api", "services/api"])
+
+    def test_workspace_missing_on_branch(self):
+        self._add_workspace(".")
+        # The branch has the directory, but no workspace in it.
+        (self.repo / "services/api").mkdir(parents=True)
+        (self.repo / "services/api/notes.txt").write_text("notes")
+        _commit(self.repo, "add-notes")
+        self._push()
+        workspace = self._add_workspace("services/api")
+        with (
+            patch("mint.engine.create_tag") as mock_create_tag,
+            self.assertRaisesRegex(ValueError, "'services/api/MODULE.bazel' not found on branch 'main'"),
+        ):
+            self._release(workspace)
+        mock_create_tag.assert_not_called()
+        self.assertEqual(self._tags(self.remote), [])
 
 
 class TestPrintPlan(unittest.TestCase):

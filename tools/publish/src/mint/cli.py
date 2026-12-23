@@ -67,6 +67,11 @@ def main() -> None:
         if value is not None and value.startswith("-"):
             parser.error(f"--{name} value must not start with '-': {value}")
 
+    # Git sets these for hooks and aliases. They would override the directory
+    # that each git command runs in.
+    for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
+        os.environ.pop(name, None)
+
     workspace = _resolve_workspace()
     config_path = workspace / ".publish.toml"
 

@@ -18,6 +18,7 @@ from mint.git import (
     get_git_commit,
     get_git_count,
     get_last_tag,
+    get_workspace_subdir,
     parse_tag_version,
     push_tags,
     tag_version_string,
@@ -210,6 +211,15 @@ def _execute_release(plan: PublishPlan, include: str, cwd: Path | None = None) -
     all_tags = [g.tag for g in plan.groups if g.tag]
 
     with secure_worktree(plan.branch, cwd=cwd) as worktree:
+        # The Bazel workspace can be a subdirectory of the git repository.
+        subdir = get_workspace_subdir(cwd=cwd)
+        workspace = worktree / subdir
+        if not (workspace / "MODULE.bazel").is_file():
+            raise ValueError(
+                f"'{subdir}MODULE.bazel' not found on branch '{plan.branch}' of remote 'origin'. "
+                "Ensure the workspace has been pushed to this branch and fetched."
+            )
+
         for tag in all_tags:
             create_tag(tag, cwd=worktree)
 
@@ -220,7 +230,7 @@ def _execute_release(plan: PublishPlan, include: str, cwd: Path | None = None) -
                         module=module,
                         version=group.formatted_version,
                         mode=plan.mode,
-                        cwd=worktree,
+                        cwd=workspace,
                         include=include,
                     )
             push_tags(all_tags, cwd=worktree)

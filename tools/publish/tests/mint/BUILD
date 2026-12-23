@@ -29,6 +29,13 @@ py_test(
 )
 
 py_test(
+    name = "test_cli",
+    size = "small",
+    srcs = ["test_cli.py"],
+    deps = ["//tools/publish:mint_lib"],
+)
+
+py_test(
     name = "test_git",
     # ~1 s on Linux, but a loaded macOS CI runner can take 45 s or more.
     size = "medium",
@@ -47,7 +54,8 @@ py_test(
 
 py_test(
     name = "test_engine",
-    size = "small",
+    # Starts about as many git processes as test_git.
+    size = "medium",
     srcs = ["test_engine.py"],
     local = True,
     deps = ["//tools/publish:mint_lib"],
