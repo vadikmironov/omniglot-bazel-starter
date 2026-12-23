@@ -156,8 +156,8 @@
     "https://bcr.bazel.build/modules/gperftools/2.19.3/MODULE.bazel": "e648ffda8ca28f009b4afa5419cb6a21a571302743bc258ce8c9d898db561ebe",
     "https://bcr.bazel.build/modules/gperftools/2.19.3/source.json": "83d82a33004b66a5099a6c9c546eef0711ce982304718d958a9b4cc5dacbf9a6",
     "https://bcr.bazel.build/modules/hermetic_launcher/0.0.17/MODULE.bazel": "afa67883ae04001c93578f80c39e5ec9231ae670978bc380778baf66e1936ad5",
-    "https://bcr.bazel.build/modules/hermetic_launcher/0.0.18/MODULE.bazel": "b9726af3389393bff895a5cb3c2dfc6e966a2adeeb43a4775cc5a17e6ec5600c",
-    "https://bcr.bazel.build/modules/hermetic_launcher/0.0.18/source.json": "baa88f0d473385a657b4576f6247971cf0529521105fe09d6529e7b4a31a7f5f",
+    "https://bcr.bazel.build/modules/hermetic_launcher/1.0.0/MODULE.bazel": "5e037f406e2b85e405e729f7f1c46ce2fc6bb1f4dfb49febb4586cd23c674075",
+    "https://bcr.bazel.build/modules/hermetic_launcher/1.0.0/source.json": "9311bb48e243b0e5b1324185bea26989963130e11bd2ab461dd7df70ee5a3ea4",
     "https://bcr.bazel.build/modules/jq.bzl/0.1.0/MODULE.bazel": "2ce69b1af49952cd4121a9c3055faa679e748ce774c7f1fda9657f936cae902f",
     "https://bcr.bazel.build/modules/jq.bzl/0.4.0/MODULE.bazel": "a7b39b37589f2b0dad53fd6c1ccaabbdb290330caa920d7ef3e6aad068cd4ab2",
     "https://bcr.bazel.build/modules/jq.bzl/0.6.0/MODULE.bazel": "26ec5118e66a55fef36f8ea39d6415d55fc966671fe4d61a6b9ef0cd6bc7b6a1",
@@ -893,7 +893,7 @@
     },
     "@@aspect_rules_esbuild+//esbuild:extensions.bzl%esbuild": {
       "general": {
-        "bzlTransitiveDigest": "jWHAjFKwUAEOE3+UQRj4bsEXJHC4dp1vgdFPov5CwMc=",
+        "bzlTransitiveDigest": "ZYc8a0PYGsZ2OKJICucUzmS0ECvBtxFsnkaCeMqpPD8=",
         "usagesDigest": "Yugbl24Wws2/rdfgAlm+P13L0WnoBGW8wAesmVYp+W8=",
         "recordedInputs": [
           "REPO_MAPPING:aspect_rules_esbuild+,aspect_rules_js aspect_rules_js+",
@@ -912,7 +912,15 @@
           "REPO_MAPPING:bazel_lib+,bazel_lib bazel_lib+",
           "REPO_MAPPING:bazel_lib+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:bazel_lib+,bazel_tools bazel_tools",
+          "REPO_MAPPING:hermetic_launcher+,rules_cc rules_cc+",
           "REPO_MAPPING:protobuf+,proto_bazel_features bazel_features+",
+          "REPO_MAPPING:rules_cc+,bazel_features bazel_features+",
+          "REPO_MAPPING:rules_cc+,bazel_skylib bazel_skylib+",
+          "REPO_MAPPING:rules_cc+,bazel_tools bazel_tools",
+          "REPO_MAPPING:rules_cc+,cc_compatibility_proxy rules_cc++compatibility_proxy+cc_compatibility_proxy",
+          "REPO_MAPPING:rules_cc+,platforms platforms",
+          "REPO_MAPPING:rules_cc+,rules_cc rules_cc+",
+          "REPO_MAPPING:rules_cc++compatibility_proxy+cc_compatibility_proxy,rules_cc rules_cc+",
           "REPO_MAPPING:tar.bzl+,bazel_lib bazel_lib+",
           "REPO_MAPPING:tar.bzl+,bazel_skylib bazel_skylib+",
           "REPO_MAPPING:tar.bzl+,tar.bzl tar.bzl+"
