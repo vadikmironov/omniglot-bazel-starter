@@ -80,13 +80,14 @@ def group_by_version_scope(config: PublishConfig, modules: list[str]) -> list[Ve
         else:
             repo_wide.append(label)
 
+    root = f"{config.tag_prefix}/" if config.tag_prefix else ""
     groups = []
     if repo_wide:
-        groups.append(VersionGroup(tag_prefix="", modules=repo_wide))
+        groups.append(VersionGroup(tag_prefix=root, modules=repo_wide))
     for set_name in sorted(set_groups):
-        groups.append(VersionGroup(tag_prefix=f"{set_name}/", modules=set_groups[set_name]))
+        groups.append(VersionGroup(tag_prefix=f"{root}{set_name}/", modules=set_groups[set_name]))
     for comp_id in sorted(independent_groups):
-        groups.append(VersionGroup(tag_prefix=f"{comp_id}/", modules=independent_groups[comp_id]))
+        groups.append(VersionGroup(tag_prefix=f"{root}{comp_id}/", modules=independent_groups[comp_id]))
     return groups
 
 

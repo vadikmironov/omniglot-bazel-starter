@@ -98,6 +98,31 @@ class TestGetLastTag(unittest.TestCase):
         # git describe --match "v*" should NOT match "backend/v2.0.0"
         self.assertIsNone(result)
 
+    def test_tag_with_a_further_path_is_skipped(self):
+        create_tag("v1.0.0", cwd=self.repo)
+        _commit(self.repo, "second")
+        create_tag("vendor/libfoo/1.2.0", cwd=self.repo)
+        create_tag("vision_all/v3.0.0", cwd=self.repo)
+        self.assertEqual(get_last_tag(cwd=self.repo), "v1.0.0")
+
+    def test_highest_version_on_one_commit(self):
+        for version in ("0.0.9", "0.0.10", "0.0.10-rc1", "0.0.2"):
+            create_tag(f"api/v{version}", cwd=self.repo)
+        _commit(self.repo, "second")
+        self.assertEqual(get_last_tag(prefix="api/", cwd=self.repo), "api/v0.0.10")
+
+    def test_nearest_tag_wins_over_a_higher_one(self):
+        create_tag("v7.0.0", cwd=self.repo)
+        _commit(self.repo, "second")
+        create_tag("v1.0.0", cwd=self.repo)
+        self.assertEqual(get_last_tag(cwd=self.repo), "v1.0.0")
+
+    def test_annotated_tag(self):
+        subprocess.run(
+            ["git", "-c", "tag.gpgSign=false", "tag", "-a", "-m", "release", "v1.0.0"], cwd=self.repo, check=True
+        )
+        self.assertEqual(get_last_tag(cwd=self.repo), "v1.0.0")
+
 
 class TestGetGitCount(unittest.TestCase):
     def setUp(self):

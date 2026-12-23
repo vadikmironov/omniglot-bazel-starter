@@ -75,6 +75,23 @@ development = "{next_version}.dev{git_count}+{git_commit}"
         config = load_config(path)
         self.assertEqual(config.format_version("1.2.3"), "my_monorepo_1.2.3")
 
+    def test_tag_prefix(self):
+        content = """\
+[repo]
+schema = "{semver}"
+%s
+[schemas.semver]
+release = "{major}.{minor}.{patch}"
+development = "{next_version}"
+"""
+        self.assertEqual(load_config(self._write_toml(content % "")).tag_prefix, "")
+        for prefix in ("backend", "team-a/api_v2"):
+            config = load_config(self._write_toml(content % f'tag_prefix = "{prefix}"'))
+            self.assertEqual(config.tag_prefix, prefix)
+        for prefix in ("backend/", "/backend", "-backend", "a//b", "a b", "../a"):
+            with self.subTest(prefix=prefix), self.assertRaisesRegex(ValueError, "tag_prefix"):
+                load_config(self._write_toml(content % f'tag_prefix = "{prefix}"'))
+
     def test_missing_repo_schema(self):
         path = self._write_toml("""\
 [schemas.semver]

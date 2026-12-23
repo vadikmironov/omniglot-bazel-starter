@@ -161,8 +161,17 @@ modules = ["//modules/java_lib", "//modules/java_app"]
 independent = ["//modules/cpp_library"]
 ```
 
-Version tags belong to the whole git repository. If it holds other projects too, put your
-modules in component sets with names that no other project uses.
+Version tags belong to the whole git repository. If it holds other projects too, set
+`tag_prefix`, so that the projects do not continue each other's versions:
+
+```toml
+[repo]
+schema = "{semver}"
+tag_prefix = "backend"  # backend/v1.2.3, backend/java_all/v1.2.3
+```
+
+mint finds only the tags that have the prefix. If you add a prefix to a project that has
+releases already, give the next release its version with `--version`.
 
 ### Release Placeholders
 
