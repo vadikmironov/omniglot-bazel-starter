@@ -2,6 +2,9 @@
 # .publish.toml — Version and component configuration for the monorepo
 # =============================================================================
 
+# --- BEGIN user-managed ---
+# Project settings — preserved across re-bootstrap.
+
 # -----------------------------------------------------------------------------
 # Repo-wide settings
 # schema is a template — {name} expands to the matching schema's template
@@ -137,3 +140,4 @@ independent = [
 
 # Everything not listed above uses repo-wide versioning (tag: v{version})
 # --- END exclude ---
+# --- END user-managed ---

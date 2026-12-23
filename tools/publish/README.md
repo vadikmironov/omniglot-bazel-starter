@@ -71,7 +71,7 @@ bazel run //tools/publish:mint -- --mode dev --include-pub-targets all --dry-run
 
 1. **Resolve scope** — maps `--scope` to a list of module labels
 2. **Group by version scope** — repo-wide, component set, or independent
-3. **Resolve version** — queries git tags, applies schema (semver/calver/gitdate)
+3. **Resolve version** — queries git tags, applies schema (semver/calver/gitdate). A release uses the tags and commits of `origin/<branch>`, a dev version those of the current checkout.
 4. **Discover targets** — for each module, `bazel query` checks whether `:publish_image` exists. Libraries and binary kinds without a configured `[image_bases]` entry simply fall through.
 5. **Execute** — for each module, runs the artifact track (`:publish`) first, then the image track (`:publish_image`) if discovered. Both invocations carry `PUBLISH_VERSION` and `PUBLISH_MODE`. `--include-pub-targets` selects which track(s) to invoke.
 
@@ -85,7 +85,7 @@ In release mode, mint additionally:
 
 ## Version Configuration (`.publish.toml`)
 
-Version schemas and component grouping are configured in `.publish.toml` at the root of the Bazel workspace.
+Version schemas and component grouping are configured in `.publish.toml` at the root of the Bazel workspace. Keep your settings between the `BEGIN/END user-managed` markers: a re-bootstrap preserves only that part.
 
 ### Version Schemas
 

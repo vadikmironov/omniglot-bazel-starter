@@ -75,11 +75,17 @@ def build_plan(
     """Build a publish plan by resolving versions for all modules in scope.
 
     For each version group, queries git tags to determine the last published
-    version, then computes the next version according to the schema.
+    version, then computes the next version according to the schema. A release
+    takes both from the remote branch, not from the current checkout.
     """
     modules = resolve_scope(config, scope)
     if not modules:
         return PublishPlan(mode=mode, branch=branch, groups=[])
+
+    ref = "HEAD"
+    if mode == "release" and branch:
+        validate_branch_exists(branch, cwd=cwd)
+        ref = f"refs/remotes/origin/{branch}"
 
     version_groups = group_by_version_scope(config, modules)
     _, schema = config.resolve_schema()
@@ -89,9 +95,9 @@ def build_plan(
         if version_override:
             raw_version = version_override
         else:
-            last_tag = get_last_tag(prefix=vg.tag_prefix, cwd=cwd)
+            last_tag = get_last_tag(prefix=vg.tag_prefix, ref=ref, cwd=cwd)
             last_version = parse_tag_version(last_tag, vg.tag_prefix) if last_tag else None
-            git_count = get_git_count(from_ref=last_tag, cwd=cwd) if last_tag else get_git_count(cwd=cwd)
+            git_count = get_git_count(from_ref=last_tag, ref=ref, cwd=cwd)
 
             if mode == "release":
                 raw_version = resolve_release_version(schema, last_version, git_count=git_count)
