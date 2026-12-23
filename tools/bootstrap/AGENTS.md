@@ -7,7 +7,8 @@ shipping only the languages and optional features the user selects.
 
 `bazel run //tools/bootstrap` → `src/bootstrap/cli.py`. It asks for target dir,
 repo name, languages, optional features, and code dir; then copies a *filtered*
-subset of this repo into the target, rewrites the module name, `git init`s, and
+subset of this repo into the target, rewrites the module name, runs `git init`
+(only when no git work tree holds the target: `enclosing_work_tree`), and
 (optionally) refreshes lock files and runs per-feature finalizers.
 
 The last step that runs Bazel is `refresh_module_lock`
