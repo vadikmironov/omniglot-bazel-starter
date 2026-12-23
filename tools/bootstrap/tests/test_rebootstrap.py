@@ -56,6 +56,7 @@ MANAGED_SOURCE_FILES = [
     "bazel_downloader.cfg",
     ".bazeliskrc",
     "project.bazelrc",
+    ".publish.toml",
     ".clang-tidy",
     "tools/python/pyproject.toml",
     "tools/rust/Cargo.toml",
@@ -139,6 +140,23 @@ class TestRebootstrap(_ScaffoldHarness):
         # pre-commit is an unconditional starter dep (ruff/ty are lint-gated now);
         # its presence proves the baseline was refreshed alongside the user region.
         self.assertIn("pre-commit", result, "starter baseline lost on re-bootstrap")
+
+    def test_publish_settings_survive(self) -> None:
+        target = self._fresh_target()
+        self._scaffold_into(target, {"python", "go"}, {"publish"})
+        config = target / ".publish.toml"
+        edited = config.read_text().replace('schema = "{semver}"', 'schema = "{calver}"')
+        edited = edited.replace(
+            "# --- END user-managed ---",
+            '[component_sets.api]\nmodules = ["//modules/a"]\n# --- END user-managed ---',
+        )
+        config.write_text(edited)
+
+        self._scaffold_into(target, {"python", "go"}, {"publish"})  # re-bootstrap
+        settings = tomllib.loads(config.read_text())
+        self.assertEqual(settings["repo"]["schema"], "{calver}")
+        self.assertEqual(settings["component_sets"], {"api": {"modules": ["//modules/a"]}})
+        self.assertIn("semver", settings["schemas"])
 
     def test_unedited_rebootstrap_is_idempotent(self) -> None:
         target = self._fresh_target()

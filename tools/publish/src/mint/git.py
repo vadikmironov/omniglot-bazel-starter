@@ -10,8 +10,8 @@ import subprocess
 from pathlib import Path
 
 
-def get_last_tag(prefix: str = "", cwd: Path | None = None) -> str | None:
-    """Find the most recent tag matching {prefix}v*.
+def get_last_tag(prefix: str = "", ref: str = "HEAD", cwd: Path | None = None) -> str | None:
+    """Find the most recent tag matching {prefix}v* that ref contains.
 
     Returns the full tag string (e.g. "v1.2.3" or "backend/v1.0.0"),
     or None if no matching tag exists.
@@ -19,7 +19,7 @@ def get_last_tag(prefix: str = "", cwd: Path | None = None) -> str | None:
     pattern = f"{prefix}v*"
     try:
         result = subprocess.run(
-            ["git", "describe", "--tags", "--match", pattern, "--abbrev=0"],
+            ["git", "describe", "--tags", "--match", pattern, "--abbrev=0", ref],
             capture_output=True,
             text=True,
             check=True,
@@ -30,9 +30,9 @@ def get_last_tag(prefix: str = "", cwd: Path | None = None) -> str | None:
         return None
 
 
-def get_git_count(from_ref: str | None = None, cwd: Path | None = None) -> int:
-    """Count commits since from_ref (or total commits if None)."""
-    cmd = ["git", "rev-list", "--count", f"{from_ref}..HEAD"] if from_ref else ["git", "rev-list", "--count", "HEAD"]
+def get_git_count(from_ref: str | None = None, ref: str = "HEAD", cwd: Path | None = None) -> int:
+    """Count the commits of ref since from_ref (or all of them if None)."""
+    cmd = ["git", "rev-list", "--count", f"{from_ref}..{ref}" if from_ref else ref]
     result = subprocess.run(cmd, capture_output=True, text=True, check=True, cwd=cwd)
     return int(result.stdout.strip())
 

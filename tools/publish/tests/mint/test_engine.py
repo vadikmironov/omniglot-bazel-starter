@@ -144,6 +144,34 @@ class TestBuildPlanRelease(unittest.TestCase):
         self.repo = Path(self.tmpdir)
         _init_repo(self.repo)
 
+    def _git(self, *args: str) -> None:
+        subprocess.run(["git", *args], cwd=self.repo, capture_output=True, check=True)
+
+    def test_version_comes_from_the_released_branch(self):
+        # origin/1.x is at 1.0.0 plus one commit. The checkout is ahead of it.
+        create_tag("v1.0.0", cwd=self.repo)
+        _commit(self.repo, "fix")
+        self._git("update-ref", "refs/remotes/origin/1.x", "HEAD")
+        _commit(self.repo, "feature")
+        create_tag("v2.0.0", cwd=self.repo)
+        config = _make_config()
+        plan = build_plan(config, mode="release", scope="//modules/foo", branch="1.x", cwd=self.repo)
+        self.assertEqual(plan.groups[0].tag, "v1.0.1")
+        plan = build_plan(config, mode="dev", scope="//modules/foo", cwd=self.repo)
+        self.assertTrue(plan.groups[0].raw_version.startswith("2.0.1.dev0+"))
+
+    def test_commit_count_comes_from_the_released_branch(self):
+        self._git("update-ref", "refs/remotes/origin/1.x", "HEAD")
+        _commit(self.repo, "feature")
+        schema = SchemaConfig(release="{YYYY}.{git_count}", development="", auto_increment=None)
+        config = PublishConfig(schema="{s}", schemas={"s": schema}, component_sets={}, independent=[])
+        plan = build_plan(config, mode="release", scope="//modules/foo", branch="1.x", cwd=self.repo)
+        self.assertTrue(plan.groups[0].raw_version.endswith(".1"), plan.groups[0].raw_version)
+
+    def test_unknown_branch(self):
+        with self.assertRaisesRegex(ValueError, "Branch 'nope' not found"):
+            build_plan(_make_config(), mode="release", scope="//modules/foo", branch="nope", cwd=self.repo)
+
     def test_no_tags(self):
         config = _make_config()
         plan = build_plan(config, mode="release", scope="//modules/foo", cwd=self.repo)
@@ -221,6 +249,7 @@ class TestBuildPlanEdge(unittest.TestCase):
         self.assertEqual(g.formatted_version, "prefix_1.0.0")
 
     def test_branch_stored_in_plan(self):
+        subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=self.repo, check=True)
         config = _make_config()
         plan = build_plan(
             config,
