@@ -101,6 +101,16 @@ publish_config(
     visibility = ["//visibility:public"],
 )
 
+# The platform that image_publish builds each container image for.
+platform(
+    name = "image_platform",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 # =========================================================================
 # mint — publish orchestrator
 # =========================================================================

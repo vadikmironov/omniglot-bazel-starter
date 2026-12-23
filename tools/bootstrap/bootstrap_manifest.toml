@@ -106,6 +106,8 @@ composite_files = [
     # Section-filtered rather than raw-copied so its ruff lint_test can be
     # gated behind the lint feature.
     "tools/publish/BUILD",
+    # Section-filtered: a part of its targets tests the example modules.
+    "tools/publish/tests/BUILD",
     # Shared gazelle directive vocabulary — see the [features.lint] note. Owned
     # by lint OR publish, so listed identically under both (de-duped in
     # resolve_files); pruned only once both are dropped.
