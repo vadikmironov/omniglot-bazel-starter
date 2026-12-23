@@ -157,6 +157,12 @@
       "groupName": null
     },
     {
+      "description": "The weekly RHEL 8 job uses the floating 8.10 tag of the UBI image, which Red Hat moves to each rebuild. Renovate would pin a rebuild every few days, and no pull request check runs that job.",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["registry.access.redhat.com/ubi8/ubi"],
+      "enabled": false
+    },
+    {
       "description": "These hook revisions are not independent versions. The ruff hook must match aspect_rules_lint's ruff_bin, and clang-format must match llvm_version in tools/cpp/llvm_segment.MODULE.bazel; formatter output differs across versions, so a mismatch makes pre-commit and CI rewrite each other's files. Both move by hand in whichever PR moves the Bazel-side pin. Renovate cannot see those pairings — it proposed v0.16.5 and v23 against pins of 0.15.19 and 21.1.8, and both PRs were closed for it. The buildifier hook stays enabled: its trailing component is a release counter, so revs sharing a buildifier version format identically.",
       "matchManagers": ["pre-commit"],
       "matchPackageNames": ["/ruff-pre-commit/", "/mirrors-clang-format/"],
