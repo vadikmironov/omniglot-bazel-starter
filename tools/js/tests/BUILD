@@ -28,9 +28,26 @@ _REACT_TYPES = [
     ":node_modules/@types/react-dom",
 ]
 
+# The `include` of tsconfig.json selects this file, and it has a type error. It
+# is in the output tree, but it is not a source of the type check. Thus the type
+# check must pass.
+write_file(
+    name = "undeclared_type_error",
+    out = "fixture/undeclared.ts",
+    content = ['export const value: number = "undeclared";'],
+)
+
+# As an input of the type check, this target makes sure that `undeclared.ts` is
+# in the output tree before tsc runs.
+copy_file(
+    name = "undeclared_type_error_marker",
+    src = ":undeclared_type_error",
+    out = "undeclared_type_error_marker.txt",
+)
+
 ts_check(
     name = "fixture_types",
-    srcs = _FIXTURE_SRCS,
+    srcs = _FIXTURE_SRCS + [":undeclared_type_error_marker"],
     deps = _REACT + _REACT_TYPES,
 )
 
