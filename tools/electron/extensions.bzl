@@ -13,38 +13,38 @@ def _electron_impl(module_ctx):
     http_archive(
         name = "electron_linux_x64",
         build_file = _BUILD_FILE,
-        sha256 = "12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d",
-        urls = ["https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-linux-x64.zip"],
+        sha256 = "d481723fa62485b11f9fb475f8d22b4d5646f39a500d4b4767f105c98140ed97",
+        urls = ["https://github.com/electron/electron/releases/download/v45.8.1/electron-v45.8.1-linux-x64.zip"],
     )
     http_archive(
         name = "electron_linux_arm64",
         build_file = _BUILD_FILE,
-        sha256 = "34f0aa414768e9703a00dc64fcd9e318ed4a65fa182e4ccac5e6b2e86c1121a8",
-        urls = ["https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-linux-arm64.zip"],
+        sha256 = "45abbcde253e7f48aa174580900b5337a596ad066cb337c2184dad05e16a87e2",
+        urls = ["https://github.com/electron/electron/releases/download/v45.8.1/electron-v45.8.1-linux-arm64.zip"],
     )
     http_archive(
         name = "electron_darwin_x64",
         build_file = _BUILD_FILE,
-        sha256 = "1c1610dd4f2176690ad8b89a4db62f1beef155c05db372bd5c5c4493f5bc3091",
-        urls = ["https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-darwin-x64.zip"],
+        sha256 = "437f2d5572d70ba33109620f246045075849a2042bc2f3c487cf04adb1f5752f",
+        urls = ["https://github.com/electron/electron/releases/download/v45.8.1/electron-v45.8.1-darwin-x64.zip"],
     )
     http_archive(
         name = "electron_darwin_arm64",
         build_file = _BUILD_FILE,
-        sha256 = "6ccded869a1211225ae94258a0988429fe02aedbdafd979e09fb91c9445a01b3",
-        urls = ["https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-darwin-arm64.zip"],
+        sha256 = "953b6663354bfe9cc51a2a75eb272d1f661a5c508bb0dab0f00cc94325d595ac",
+        urls = ["https://github.com/electron/electron/releases/download/v45.8.1/electron-v45.8.1-darwin-arm64.zip"],
     )
     http_archive(
         name = "electron_win32_x64",
         build_file = _BUILD_FILE,
-        sha256 = "911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82",
-        urls = ["https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-x64.zip"],
+        sha256 = "79952d052efe63056a11e868b1261585222a2bad42591d92ee90e7c0e10d1178",
+        urls = ["https://github.com/electron/electron/releases/download/v45.8.1/electron-v45.8.1-win32-x64.zip"],
     )
     http_archive(
         name = "electron_win32_arm64",
         build_file = _BUILD_FILE,
-        sha256 = "b4756526bc623e05e30449d5b514f7bd80e4b0c9179bffd0ef3898d88b6f3c4f",
-        urls = ["https://github.com/electron/electron/releases/download/v45.7.0/electron-v45.7.0-win32-arm64.zip"],
+        sha256 = "88142a20c6212ad9cadaa18210c803b2913c8621b246f4555fcd410ce7a73bdd",
+        urls = ["https://github.com/electron/electron/releases/download/v45.8.1/electron-v45.8.1-win32-arm64.zip"],
     )
 
     # Every archive is pinned by its hash, so MODULE.bazel.lock need not record them.
