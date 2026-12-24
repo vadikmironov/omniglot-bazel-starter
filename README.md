@@ -263,7 +263,8 @@ Same action-cache (AC/CAS) mechanism as the BuildBuddy remote cache, kept on loc
 Fast local formatting and linting checks (< 2s, no Bazel startup):
 
 ```bash
-# Create/update .venv with all dev tools including pre-commit (one-time)
+# Create .venv with all dev tools including pre-commit
+# (run again after a change of the Python version or of the dependencies)
 bazel run //tools/python:generate_virtual_env
 
 # Install hooks (one-time)
