@@ -71,6 +71,44 @@ def js_bundle(name, entry_points, srcs, deps = [], platform = "browser", externa
         **kwargs,
     )
 
+_TYPESCRIPT_EXTENSIONS = ["ts", "tsx", "mts", "cts"]
+
+def _tsc_config_impl(ctx):
+    package = ctx.label.package
+    prefix = package + "/" if package else ""
+    to_root = "../" * len(package.split("/")) if package else ""
+
+    def from_package(file):
+        path = file.short_path
+        return "./" + path[len(prefix):] if path.startswith(prefix) else to_root + path
+
+    files = [
+        from_package(file)
+        for file in ctx.files.srcs
+        if file.extension in _TYPESCRIPT_EXTENSIONS
+    ]
+    if not files:
+        fail("%s has no TypeScript file in srcs" % ctx.label)
+
+    config = ctx.actions.declare_file(ctx.label.name + ".json")
+    ctx.actions.write(config, json.encode_indent({
+        "extends": from_package(ctx.file.tsconfig),
+        "files": files,
+        "include": [],
+    }))
+    return [DefaultInfo(files = depset([config]))]
+
+# Without a sandbox, for example on Windows, the output tree can have files that
+# are not inputs of the action, such as a source that was removed. An `include`
+# pattern selects them too, so tsc gets a list of the declared sources.
+_tsc_config = rule(
+    implementation = _tsc_config_impl,
+    attrs = {
+        "srcs": attr.label_list(allow_files = True, mandatory = True),
+        "tsconfig": attr.label(allow_single_file = [".json"], mandatory = True),
+    },
+)
+
 def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], tags = [], visibility = None, testonly = None, **kwargs):
     """Checks the types of TypeScript sources with tsc. A type error fails the build.
 
@@ -85,10 +123,11 @@ def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], tags = [], visib
     Args:
         name: Name of the target. The type check is `<name>_tsc`, and its output
             is `<name>.tsbuildinfo`.
-        srcs: The TypeScript sources to check.
+        srcs: The TypeScript sources to check. The check reads each of them,
+            and no other file unless one of them imports it.
         tsconfig: The compiler settings of the package. It must extend
-            `//tools/js:tsconfig.base.json`, and its `include` selects the
-            sources.
+            `//tools/js:tsconfig.base.json`. Its `include` is for the editor and
+            ESLint: the check does not use it.
         deps: What the sources import: npm packages with their type packages,
             for example `//:node_modules/@types/react`, and `js_library` targets
             of the repository.
@@ -98,12 +137,21 @@ def ts_check(name, srcs, tsconfig = "tsconfig.json", deps = [], tags = [], visib
             two targets.
         **kwargs: Passed to the underlying js_run_binary target.
     """
+    config = name + "_tsconfig"
+    _tsc_config(
+        name = config,
+        srcs = srcs,
+        tsconfig = tsconfig,
+        tags = tags,
+        testonly = testonly,
+        visibility = ["//visibility:private"],
+    )
     typescript_bin.tsc(
         name = name + "_tsc",
-        srcs = srcs + deps + [tsconfig, _TSCONFIG_BASE],
+        srcs = srcs + deps + [tsconfig, _TSCONFIG_BASE, ":" + config],
         args = [
             "--project",
-            tsconfig,
+            config + ".json",
             "--noEmit",
             "--incremental",
             "--tsBuildInfoFile",
