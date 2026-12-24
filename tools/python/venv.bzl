@@ -2,7 +2,9 @@
 
 `bazel run` of a `create_venv` target runs `uv sync` with the uv binary from
 rules_python's uv toolchain and the interpreter from the resolved Python
-toolchain, so the venv matches the hermetic build. Bash hosts only.
+toolchain, so the venv matches the hermetic build. The venv holds its own copy of
+a hermetic interpreter: Bazel deletes unused downloads from its cache. Bash hosts
+only.
 """
 
 _UV_TOOLCHAIN = "@rules_python//python/uv:uv_toolchain_type"
@@ -23,6 +25,7 @@ def _create_venv_impl(ctx):
         output = script,
         is_executable = True,
         substitutions = {
+            "{{copy_interpreter}}": "true" if runtime.interpreter else "false",
             "{{destination_folder}}": ctx.attr.destination_folder,
             "{{project_dir}}": ctx.file.pyproject.dirname,
             "{{python}}": _interpreter(runtime),

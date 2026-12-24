@@ -15,4 +15,22 @@ UV_PROJECT_ENVIRONMENT="${venv}" "${uv}" sync \
     --locked \
     --no-progress
 
+# Bazel deletes unused downloads from its cache, so a hermetic interpreter is
+# copied into the venv, without the files that make it a Bazel package. A host
+# interpreter stays a link.
+if [[ "{{copy_interpreter}}" == "true" ]]; then
+    bin="$(dirname "${python}")"
+    root="${bin%/bin}"
+    base="${venv}/base"
+    rm -rf "${base}"
+    cp -R "${root}" "${base}"
+    rm -f "${base}/BUILD.bazel" "${base}/REPO.bazel"
+    "${uv}" venv \
+        --quiet \
+        --allow-existing \
+        --no-python-downloads \
+        --python "${base}${python#"${root}"}" \
+        "${venv}"
+fi
+
 echo "Created ${venv}; activate with: source {{destination_folder}}/bin/activate"

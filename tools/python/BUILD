@@ -16,4 +16,5 @@ create_venv(
     name = "generate_virtual_env",
     lock = "uv.lock",
     pyproject = "pyproject.toml",
+    visibility = ["//tools/python/tests:__pkg__"],
 )
