@@ -8,9 +8,12 @@
 # -----------------------------------------------------------------------------
 # Repo-wide settings
 # schema is a template — {name} expands to the matching schema's template
+# tag_prefix goes before each version tag: "backend" gives backend/v1.2.3.
+# Set it if the git repository holds other projects with version tags.
 # -----------------------------------------------------------------------------
 [repo]
 schema = "{semver}"
+# tag_prefix = "backend"
 
 # -----------------------------------------------------------------------------
 # Conventions — consumed by the gazelle publish extension (not by mint).

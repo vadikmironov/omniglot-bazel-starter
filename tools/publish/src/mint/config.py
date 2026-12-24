@@ -33,6 +33,7 @@ class PublishConfig:
     schemas: dict[str, SchemaConfig]
     component_sets: dict[str, ComponentSetConfig]
     independent: list[str]
+    tag_prefix: str = ""  # put before each version tag, e.g. "backend" -> backend/v1.2.3
 
     def resolve_schema(self) -> tuple[str, SchemaConfig]:
         """Extract the schema name from the template and return (name, config).
@@ -104,6 +105,10 @@ def load_config(path: Path) -> PublishConfig:
             f"Schema '{match.group(1)}' referenced in repo.schema not found. Available: {', '.join(schemas)}"
         )
 
+    tag_prefix = repo.get("tag_prefix", "")
+    if tag_prefix and not re.fullmatch(r"\w[\w.-]*(/\w[\w.-]*)*", tag_prefix):
+        raise ValueError(f"repo.tag_prefix must be names separated by '/', e.g. \"backend\", got: {tag_prefix!r}")
+
     # Parse component sets
     component_sets: dict[str, ComponentSetConfig] = {}
     for name, cs_data in raw.get("component_sets", {}).items():
@@ -137,6 +142,7 @@ def load_config(path: Path) -> PublishConfig:
         schemas=schemas,
         component_sets=component_sets,
         independent=independent,
+        tag_prefix=tag_prefix,
     )
 
 

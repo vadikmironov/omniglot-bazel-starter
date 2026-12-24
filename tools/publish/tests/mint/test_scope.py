@@ -14,6 +14,7 @@ MINIMAL_SCHEMA = SchemaConfig(
 def _make_config(
     component_sets: dict | None = None,
     independent: list | None = None,
+    tag_prefix: str = "",
 ) -> PublishConfig:
     sets = {}
     if component_sets:
@@ -24,6 +25,7 @@ def _make_config(
         schemas={"s": MINIMAL_SCHEMA},
         component_sets=sets,
         independent=independent or [],
+        tag_prefix=tag_prefix,
     )
 
 
@@ -62,6 +64,22 @@ class TestResolveScope(unittest.TestCase):
 
 
 class TestGroupByVersionScope(unittest.TestCase):
+    def test_tag_prefix_goes_before_each_group(self):
+        config = _make_config(
+            component_sets={"jvm": ["//modules/a"]},
+            independent=["//modules/c"],
+            tag_prefix="team/backend",
+        )
+        groups = group_by_version_scope(config, ["//modules/a", "//modules/b", "//modules/c"])
+        self.assertEqual(
+            {g.tag_prefix: g.modules for g in groups},
+            {
+                "team/backend/": ["//modules/b"],
+                "team/backend/jvm/": ["//modules/a"],
+                "team/backend/c/": ["//modules/c"],
+            },
+        )
+
     def test_mixed_scopes(self):
         config = _make_config(
             component_sets={"backend": ["//modules/a", "//modules/b"]},

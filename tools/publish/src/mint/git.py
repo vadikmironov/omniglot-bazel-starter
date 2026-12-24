@@ -13,21 +13,28 @@ from pathlib import Path
 def get_last_tag(prefix: str = "", ref: str = "HEAD", cwd: Path | None = None) -> str | None:
     """Find the most recent tag matching {prefix}v* that ref contains.
 
+    Skips tags with a further path, e.g. "vendor/v1.0.0" for an empty prefix.
+    If a commit has more than one tag, takes the highest version.
+
     Returns the full tag string (e.g. "v1.2.3" or "backend/v1.0.0"),
     or None if no matching tag exists.
     """
     pattern = f"{prefix}v*"
-    try:
-        result = subprocess.run(
-            ["git", "describe", "--tags", "--match", pattern, "--abbrev=0", ref],
-            capture_output=True,
-            text=True,
-            check=True,
-            cwd=cwd,
-        )
-        return result.stdout.strip()
-    except subprocess.CalledProcessError:
+    describe = ["git", "describe", "--tags", "--match", pattern, "--exclude", f"{pattern}/*", "--abbrev=0", ref]
+    found = subprocess.run(describe, capture_output=True, text=True, check=False, cwd=cwd)
+    if found.returncode != 0:
         return None
+    commit = f"{found.stdout.strip()}^{{commit}}"
+    # The suffix setting sorts v1.2.3-rc1 below v1.2.3.
+    list_tags = ["git", "-c", "versionsort.suffix=-", "tag", "--sort=-version:refname"]
+    tags = subprocess.run(
+        [*list_tags, "--points-at", commit, "--list", pattern],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=cwd,
+    ).stdout.splitlines()
+    return next(tag for tag in tags if "/" not in tag.removeprefix(prefix))
 
 
 def get_git_count(from_ref: str | None = None, ref: str = "HEAD", cwd: Path | None = None) -> int:
