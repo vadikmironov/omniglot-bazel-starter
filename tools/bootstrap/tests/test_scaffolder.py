@@ -938,6 +938,15 @@ class TestScaffolder(unittest.TestCase):
         self.assertNotIn("electron", (off / "MODULE.bazel").read_text())
         self.assertNotIn("### Electron", (off / "README.md").read_text())
 
+    def test_rules_pkg_ships_with_electron_or_publish(self) -> None:
+        """The two features use rules_pkg, so its section in MODULE.bazel ships
+        with each of them, one time, and not without them."""
+        for features, count in ((set(), 0), ({"electron"}, 1), ({"publish"}, 1), ({"electron", "publish"}, 1)):
+            with self.subTest(features=features):
+                target = self._scaffold({"go", "js"}, features=features)
+                module = (target / "MODULE.bazel").read_text()
+                self.assertEqual(module.count('bazel_dep(name = "rules_pkg"'), count)
+
     def test_shipped_js_files_are_text_for_the_repo_rename(self) -> None:
         """The repo rename skips a file whose type it does not know as text, so
         each js and electron file that ships must be of a known type. An image
