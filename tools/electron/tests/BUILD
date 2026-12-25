@@ -10,6 +10,10 @@ electron_app(
         "fixture/index.html": "page",
         "fixture/main.cjs": ".",
     },
+    icon = select({
+        "@platforms//os:macos": "fixture/icon.png",
+        "//conditions:default": "fixture/icon.ico",
+    }),
     main = "main.cjs",
 )
 
@@ -26,4 +30,20 @@ js_test(
     args = ["$(rootpath :fixture_package)"],
     data = [":fixture_package"],
     entry_point = "package_test.mjs",
+)
+
+js_test(
+    name = "exe_test",
+    size = "small",
+    args = [
+        "$(rootpath :fixture_package_exe)",
+        "$(rootpath fixture/icon.ico)",
+    ],
+    data = [
+        "fixture/icon.ico",
+        ":fixture_package_exe",
+        "//:node_modules/resedit",
+    ],
+    entry_point = "exe_test.mjs",
+    target_compatible_with = ["@platforms//os:windows"],
 )

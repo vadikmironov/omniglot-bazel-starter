@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 /** The names in the central directory of a zip file without a comment. */
@@ -13,7 +14,8 @@ function namesIn(zip) {
   return names;
 }
 
-const names = namesIn(readFileSync(process.argv[2]));
+const zip = process.argv[2];
+const names = namesIn(readFileSync(zip));
 
 const [program, resources] = {
   darwin: [
@@ -34,3 +36,14 @@ assert.deepEqual(
     .sort(),
   ["main.cjs", "package.json", "page/index.html"],
 );
+
+if (process.platform === "darwin") {
+  const icon = execFileSync("/usr/bin/unzip", [
+    "-p",
+    zip,
+    `${resources}/electron.icns`,
+  ]);
+  assert.equal(icon.toString("latin1", 0, 4), "icns");
+  // The icon of Electron has more than 200 kB. That of the test app has one color.
+  assert.ok(icon.length < 100_000, `the icon has ${icon.length} bytes`);
+}

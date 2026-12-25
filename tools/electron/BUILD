@@ -1,3 +1,5 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary")
+
 package(default_visibility = ["//visibility:public"])
 
 exports_files([
@@ -53,6 +55,12 @@ config_setting(
         "@platforms//os:windows",
         "@platforms//cpu:arm64",
     ],
+)
+
+js_binary(
+    name = "edit_exe",
+    data = ["//:node_modules/resedit"],
+    entry_point = "edit_exe.mjs",
 )
 
 # The tag `manual` on the aliases prevents the download of an archive that no

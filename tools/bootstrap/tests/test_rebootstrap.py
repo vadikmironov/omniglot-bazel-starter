@@ -511,7 +511,7 @@ class TestRebootstrapJs(_ScaffoldHarness):
         self._scaffold_into(target, {"js"}, features={"electron"})
         root = target / "package.json"
         repo = json.loads(root.read_text())
-        self.assertEqual(set(repo["devDependencies"]), {"electron", "prettier", "typescript"})
+        self.assertEqual(set(repo["devDependencies"]), {"electron", "prettier", "resedit", "typescript"})
         self.assertEqual(repo["devDependencies"]["electron"], starter)
 
         for repo_version in ("1.0.0", "999.0.0"):
