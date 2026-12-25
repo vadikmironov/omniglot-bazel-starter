@@ -299,6 +299,13 @@ bazel run //path/to:app                    # Linux, macOS and Windows
 bazel run //path/to:app_windows            # WSL: the Windows Electron
 ```
 
+To make a zip file with Electron and the app, build `app_package` on the system
+that the file is for. A computer that runs the app does not need Bazel:
+
+```bash
+bazel build --stamp --embed_label=1.2.3 //path/to:app_package
+```
+
 `tools/electron/tests` has a small app. The Electron program comes from the
 archives in `tools/electron/extensions.bzl`. The `electron` npm package in the
 root `package.json` supplies only the type declarations, and must have the same

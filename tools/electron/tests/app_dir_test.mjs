@@ -14,4 +14,5 @@ assert.deepEqual(files, ["main.cjs", "package.json", "page/index.html"]);
 assert.deepEqual(JSON.parse(readFileSync(join(app, "package.json"), "utf8")), {
   main: "main.cjs",
   name: "fixture",
+  version: "0.0.0",
 });

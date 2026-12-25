@@ -19,3 +19,11 @@ js_test(
     data = [":fixture_dir"],
     entry_point = "app_dir_test.mjs",
 )
+
+js_test(
+    name = "package_test",
+    size = "small",
+    args = ["$(rootpath :fixture_package)"],
+    data = [":fixture_package"],
+    entry_point = "package_test.mjs",
+)

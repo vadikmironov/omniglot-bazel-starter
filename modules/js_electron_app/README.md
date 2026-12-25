@@ -17,6 +17,18 @@ bazel run //modules/js_electron_app:js_electron_app_windows
 bazel run //modules/js_electron_app -- --smoke-test
 ```
 
+To make a zip file with Electron and the app, build the package on the system that
+it is for:
+
+```bash
+bazel build --stamp --embed_label=1.2.3 //modules/js_electron_app:js_electron_app_package
+```
+
+A computer that runs the app does not need Bazel. The program in the file has the name
+of the app, and `app.getVersion()` gives the version. The program has no signature of a
+known publisher, so Windows and macOS can show a warning at the first start. On Windows,
+it has the icon of Electron.
+
 To see a change, run the target again. The second start signals the app that
 is open and stops. If the main program changed, the open app starts again. If
 only the page changed, the window loads the page again.
