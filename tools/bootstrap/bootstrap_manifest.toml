@@ -198,8 +198,9 @@ directories = ["tools/electron"]
 # tools/electron/extensions.bzl, so the two must have the same version. A
 # re-bootstrap replaces the archives with the starter's. Thus it also gives the
 # package the starter's version, also when the repo has a higher one.
+# `resedit` is for tools/electron/edit_exe.mjs, which a re-bootstrap replaces too.
 [features.electron.npm_packages]
-"package.json" = ["electron"]
+"package.json" = ["electron", "resedit"]
 
 [features.remote_cache]
 label = "Remote build cache (BuildBuddy)"

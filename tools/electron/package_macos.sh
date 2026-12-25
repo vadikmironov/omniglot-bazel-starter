@@ -2,15 +2,17 @@
 
 # Makes the macOS package of the electron_app rule (defs.bzl): a zip file with
 # `<app name>.app`. Arguments: the name of the app, the zip file, the app
-# directory, `Electron.app`, then the license files of Electron.
+# directory, the icon (a PNG image, or an empty argument), `Electron.app`, then
+# the license files of Electron.
 
 set -euo pipefail
 
 name="$1"
 out="$2"
 app="$3"
-electron="$4"
-shift 4
+icon="$4"
+electron="$5"
+shift 5
 
 dir="$(mktemp -d)"
 trap 'rm -rf "$dir"' EXIT
@@ -24,6 +26,9 @@ mkdir "$resources/app"
 cp -RL "$app/." "$resources/app/"
 cp -L "$@" "$resources/"
 chmod -R u+w "$bundle"
+if [[ -n "$icon" ]]; then
+    /usr/bin/sips -s format icns "$icon" --out "$resources/electron.icns" >/dev/null
+fi
 
 version="$(/usr/bin/plutil -extract version raw -o - "$app/package.json")"
 set_field() {

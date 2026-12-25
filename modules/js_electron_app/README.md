@@ -26,8 +26,8 @@ bazel build --stamp --embed_label=1.2.3 //modules/js_electron_app:js_electron_ap
 
 A computer that runs the app does not need Bazel. The program in the file has the name
 of the app, and `app.getVersion()` gives the version. The program has no signature of a
-known publisher, so Windows and macOS can show a warning at the first start. On Windows,
-it has the icon of Electron.
+known publisher, so Windows and macOS can show a warning at the first start. It has the
+icon of Electron. To change that, set the `icon` attribute of `electron_app`.
 
 To see a change, run the target again. The second start signals the app that
 is open and stops. If the main program changed, the open app starts again. If

@@ -387,11 +387,12 @@ class TestLoadManifest(unittest.TestCase):
         other: the rest of the starter's file is for the example modules."""
         self.assertEqual(self.manifest.npm_starter_packages, {"package.json": ["prettier", "typescript"]})
 
-    def test_electron_owns_its_npm_package(self) -> None:
-        """The `electron` package has the version of the Electron archives, so
-        it goes with the feature."""
-        self.assertEqual(self.manifest.features["electron"].npm_packages, {"package.json": ["electron"]})
-        self.assertEqual(feature_npm_packages(self.manifest, "package.json", {"electron", "lint"}), ["electron"])
+    def test_electron_owns_its_npm_packages(self) -> None:
+        """The `electron` package has the version of the Electron archives, and
+        tools/electron uses `resedit`, so the two go with the feature."""
+        packages = ["electron", "resedit"]
+        self.assertEqual(self.manifest.features["electron"].npm_packages, {"package.json": packages})
+        self.assertEqual(feature_npm_packages(self.manifest, "package.json", {"electron", "lint"}), packages)
         self.assertEqual(feature_npm_packages(self.manifest, "package.json", {"lint"}), [])
         self.assertEqual(feature_npm_packages(self.manifest, "tools/lint/package.json", {"electron"}), [])
 

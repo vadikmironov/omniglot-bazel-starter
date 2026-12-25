@@ -940,13 +940,15 @@ class TestScaffolder(unittest.TestCase):
 
     def test_shipped_js_files_are_text_for_the_repo_rename(self) -> None:
         """The repo rename skips a file whose type it does not know as text, so
-        each js and electron file that ships must be of a known type."""
+        each js and electron file that ships must be of a known type. An image
+        has no name in it."""
         target = self._scaffold({"js"}, features={"electron"})
         root_files = {"package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "REPO.bazel", ".prettierignore"}
         shipped = [
             rel
             for rel in read_bootstrap_inventory(target) or {}
-            if rel in root_files or rel.startswith(("tools/js/", "tools/electron/"))
+            if (rel in root_files or rel.startswith(("tools/js/", "tools/electron/")))
+            and not rel.endswith((".ico", ".png"))
         ]
         self.assertTrue(root_files <= set(shipped))
         self.assertTrue(any(rel.endswith(".tsx") for rel in shipped))

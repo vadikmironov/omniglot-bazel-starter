@@ -306,6 +306,16 @@ that the file is for. A computer that runs the app does not need Bazel:
 bazel build --stamp --embed_label=1.2.3 //path/to:app_package
 ```
 
+The app has the icon of Electron until you set the `icon` attribute. Windows
+needs an `.ico` file and macOS a PNG image:
+
+```starlark
+icon = select({
+    "@platforms//os:macos": "icon.png",
+    "//conditions:default": "icon.ico",
+}),
+```
+
 `tools/electron/tests` has a small app. The Electron program comes from the
 archives in `tools/electron/extensions.bzl`. The `electron` npm package in the
 root `package.json` supplies only the type declarations, and must have the same

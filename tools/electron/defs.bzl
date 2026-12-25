@@ -1,5 +1,6 @@
 """Build rule for an Electron app: the app directory, the package and the targets that start it."""
 
+load("@aspect_rules_js//js:defs.bzl", "js_run_binary")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory_bin_action")
 load("@bazel_lib//lib:expand_template.bzl", "expand_template")
 load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
@@ -61,11 +62,44 @@ _electron_app_dir = rule(
     toolchains = [_COPY_TO_DIRECTORY_TOOLCHAIN],
 )
 
-def _electron_package(name, app_dir, app_name, tags, **kwargs):
+def _electron_package(name, app_dir, app_name, package_json, icon, tags, **kwargs):
     tags = tags + ["manual"]
     files = Label("//tools/electron:files")
     program = Label("//tools/electron:program")
     crash_dll = Label("//tools/electron:crash_dll")
+
+    # `icon` can be a `select`, and an alias makes a label of it.
+    icons = []
+    if icon:
+        native.alias(
+            name = name + "_icon",
+            actual = icon,
+            tags = tags,
+            **kwargs,
+        )
+        icons = [name + "_icon"]
+
+    # Windows reads the icon and the name of a program from the program file. The
+    # tool runs in the output tree, and the paths start at the execution root.
+    exe = name + "_exe"
+    js_run_binary(
+        name = exe,
+        srcs = [
+            package_json,
+            program,
+        ] + icons,
+        outs = [exe + ".exe"],
+        args = ["../../../" + path for path in [
+            "$(execpath %s)" % program,
+            "$(execpath %s.exe)" % exe,
+            "$(execpath %s)" % package_json,
+        ] + ["$(execpath %s)" % icon for icon in icons]],
+        copy_srcs_to_bin = False,
+        mnemonic = "ElectronExe",
+        tags = tags,
+        tool = Label("//tools/electron:edit_exe"),
+        **kwargs,
+    )
 
     pkg_files(
         name = name + "_files",
@@ -73,14 +107,16 @@ def _electron_package(name, app_dir, app_name, tags, **kwargs):
             app_dir,
             crash_dll,
             files,
-            program,
-        ],
+        ] + select({
+            "@platforms//os:windows": [exe],
+            "//conditions:default": [program],
+        }),
         # On Linux, an app can also have programs of its own.
         attributes = pkg_attributes(mode = "0755"),
         renames = {app_dir: "resources/app"} | select({
             "@platforms//os:windows": {
                 crash_dll: app_name + "_wer.dll",
-                program: app_name + ".exe",
+                exe: app_name + ".exe",
             },
             "//conditions:default": {program: app_name},
         }),
@@ -102,9 +138,15 @@ def _electron_package(name, app_dir, app_name, tags, **kwargs):
         srcs = [
             app_dir,
             files,
-        ],
+        ] + icons,
         outs = [name + "_macos.zip"],
-        cmd = "$(execpath %s) '%s' $@ $(execpath %s) $(execpaths %s)" % (macos_script, app_name, app_dir, files),
+        cmd = "$(execpath %s) '%s' $@ $(execpath %s) '%s' $(execpaths %s)" % (
+            macos_script,
+            app_name,
+            app_dir,
+            "$(execpath %s)" % icons[0] if icons else "",
+            files,
+        ),
         tags = tags,
         tools = [macos_script],
         **kwargs,
@@ -119,7 +161,7 @@ def _electron_package(name, app_dir, app_name, tags, **kwargs):
         **kwargs,
     )
 
-def electron_app(name, main, dirs, app_name = None, **kwargs):
+def electron_app(name, main, dirs, app_name = None, icon = None, **kwargs):
     """Assembles the directory of an Electron app and adds the targets that start and package it.
 
     Targets:
@@ -148,6 +190,10 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             directory in the app that gets it. `.` is the root.
         app_name: Name of the app. Electron derives the folder for the user
             data of the app from it. The default is `name`.
+        icon: The icon of the app in its package: an `.ico` file for Windows,
+            and a PNG image of 512 or 1024 pixels in each direction for macOS.
+            Use a `select` to give a file to each. The default is the icon of
+            Electron. On Linux, a program file has no icon.
         **kwargs: Passed to every target, for example `visibility`.
     """
     app_name = app_name or name
@@ -177,7 +223,7 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
     )
 
     tags = kwargs.pop("tags", [])
-    _electron_package(name + "_package", app_dir, app_name, tags, **kwargs)
+    _electron_package(name + "_package", app_dir, app_name, package_json, icon, tags, **kwargs)
     for suffix, dist, extra_tags in [
         ("", Label("//tools/electron:dist"), []),
         ("_windows", Label("//tools/electron:dist_windows"), ["manual"]),
