@@ -13,6 +13,7 @@ scaffolds a repository into a temporary directory and verifies:
 
 import itertools
 import json
+import os
 import re
 import shutil
 import tempfile
@@ -412,9 +413,14 @@ class TestScaffolder(unittest.TestCase):
         if "cpp" in selected or "java" in selected:
             self.assertIn(LLVM_SEGMENT_MARKER, content, "MODULE.bazel missing LLVM segment")
             self.assertTrue(llvm_tools.exists(), "//tools/cpp/llvm missing with cpp/java")
+            self.assertTrue((target / "tools/glibc/defs.bzl").exists(), "//tools/glibc missing with cpp/java")
+            self.assertTrue(os.access(target / "tools/glibc/check.sh", os.X_OK), "check.sh is not executable")
+            self.assertIn("//tools/glibc:defs.bzl%glibc_aspect", (target / ".bazelrc").read_text())
         else:
             self.assertNotIn(LLVM_SEGMENT_MARKER, content, "MODULE.bazel has unwanted LLVM segment")
             self.assertFalse(llvm_tools.exists(), "//tools/cpp/llvm present without cpp/java")
+            self.assertFalse((target / "tools/glibc").exists(), "//tools/glibc present without cpp/java")
+            self.assertNotIn("//tools/glibc", (target / ".bazelrc").read_text())
 
     def _assert_format_build_content(self, target: Path, selected: set[str]) -> None:
         """tools/format/BUILD has format_multirun params only for selected."""
