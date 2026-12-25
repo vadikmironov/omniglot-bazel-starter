@@ -1,8 +1,10 @@
-"""Build rule for an Electron app: the app directory and the targets that start it."""
+"""Build rule for an Electron app: the app directory, the package and the targets that start it."""
 
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory_bin_action")
 load("@bazel_lib//lib:expand_template.bzl", "expand_template")
 load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
+load("@rules_pkg//pkg:mappings.bzl", "pkg_attributes", "pkg_files", "strip_prefix")
+load("@rules_pkg//pkg:zip.bzl", "pkg_zip")
 
 _COPY_TO_DIRECTORY_TOOLCHAIN = "@bazel_lib//lib:copy_to_directory_toolchain_type"
 
@@ -16,13 +18,7 @@ def _copy_path(f):
 def _electron_app_dir_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
 
-    # Electron reads the app name and the main program from this file.
-    package_json = ctx.actions.declare_file(ctx.label.name + ".package.json")
-    ctx.actions.write(
-        package_json,
-        json.encode_indent({"name": ctx.attr.app_name, "main": ctx.attr.main}, indent = "  ") + "\n",
-    )
-
+    package_json = ctx.file.package_json
     files = [package_json]
 
     # The copy tool replaces the start of a path. The key of a directory ends
@@ -56,18 +52,75 @@ def _electron_app_dir_impl(ctx):
 _electron_app_dir = rule(
     implementation = _electron_app_dir_impl,
     attrs = {
-        "app_name": attr.string(mandatory = True),
         "dirs": attr.label_keyed_string_dict(
             allow_files = True,
             mandatory = True,
         ),
-        "main": attr.string(mandatory = True),
+        "package_json": attr.label(allow_single_file = True, mandatory = True),
     },
     toolchains = [_COPY_TO_DIRECTORY_TOOLCHAIN],
 )
 
+def _electron_package(name, app_dir, app_name, tags, **kwargs):
+    tags = tags + ["manual"]
+    files = Label("//tools/electron:files")
+    program = Label("//tools/electron:program")
+    crash_dll = Label("//tools/electron:crash_dll")
+
+    pkg_files(
+        name = name + "_files",
+        srcs = [
+            app_dir,
+            crash_dll,
+            files,
+            program,
+        ],
+        # On Linux, an app can also have programs of its own.
+        attributes = pkg_attributes(mode = "0755"),
+        renames = {app_dir: "resources/app"} | select({
+            "@platforms//os:windows": {
+                crash_dll: app_name + "_wer.dll",
+                program: app_name + ".exe",
+            },
+            "//conditions:default": {program: app_name},
+        }),
+        strip_prefix = strip_prefix.from_pkg(),
+        tags = tags,
+        **kwargs,
+    )
+    pkg_zip(
+        name = name + "_zip",
+        srcs = [name + "_files"],
+        package_dir = app_name,
+        tags = tags,
+        **kwargs,
+    )
+
+    macos_script = Label("//tools/electron:package_macos.sh")
+    native.genrule(
+        name = name + "_macos",
+        srcs = [
+            app_dir,
+            files,
+        ],
+        outs = [name + "_macos.zip"],
+        cmd = "$(execpath %s) '%s' $@ $(execpath %s) $(execpaths %s)" % (macos_script, app_name, app_dir, files),
+        tags = tags,
+        tools = [macos_script],
+        **kwargs,
+    )
+    native.alias(
+        name = name,
+        actual = select({
+            "@platforms//os:macos": name + "_macos",
+            "//conditions:default": name + "_zip",
+        }),
+        tags = tags,
+        **kwargs,
+    )
+
 def electron_app(name, main, dirs, app_name = None, **kwargs):
-    """Assembles the directory of an Electron app and adds the targets that start it.
+    """Assembles the directory of an Electron app and adds the targets that start and package it.
 
     Targets:
         <name>: `bazel run` starts the app in the Electron for this machine.
@@ -79,6 +132,12 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             folder, because a Windows program cannot start from the WSL file
             system. `bazel build //...` leaves this target out.
         <name>_dir: The app directory.
+        <name>_package: A zip file with Electron and the app, for the platform
+            of the build. The computer that runs the app needs no Bazel. For a
+            release, add `--stamp --embed_label=<version>` to the build.
+            Without them, the version of the app is 0.0.0. On macOS, the
+            signature of the app has no identity. `bazel build //...` leaves
+            this target out.
 
     Args:
         name: Name of the target that starts the app.
@@ -91,16 +150,34 @@ def electron_app(name, main, dirs, app_name = None, **kwargs):
             data of the app from it. The default is `name`.
         **kwargs: Passed to every target, for example `visibility`.
     """
+    app_name = app_name or name
+
+    # Electron reads these fields of the app.
+    package_json = name + "_package_json"
+    expand_template(
+        name = package_json,
+        out = package_json + ".json",
+        stamp_substitutions = {"0.0.0": "{{BUILD_EMBED_LABEL}}"},
+        template = [json.encode_indent(
+            {
+                "name": app_name,
+                "version": "0.0.0",
+                "main": main,
+            },
+            indent = "  ",
+        )],
+        **kwargs,
+    )
     app_dir = name + "_dir"
     _electron_app_dir(
         name = app_dir,
-        app_name = app_name or name,
         dirs = dirs,
-        main = main,
+        package_json = package_json,
         **kwargs,
     )
 
     tags = kwargs.pop("tags", [])
+    _electron_package(name + "_package", app_dir, app_name, tags, **kwargs)
     for suffix, dist, extra_tags in [
         ("", Label("//tools/electron:dist"), []),
         ("_windows", Label("//tools/electron:dist_windows"), ["manual"]),

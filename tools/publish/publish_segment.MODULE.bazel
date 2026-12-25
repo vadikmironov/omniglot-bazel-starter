@@ -1,17 +1,4 @@
 #
-# rules_pkg block
-#
-# Bazel rules for creating packages (tar, zip, deb, rpm, etc.)
-# Used by binary_bundle_publish / library_archive_publish for the .zip
-# Maven artifacts. (image_publish uses tar.bzl below — pkg_tar is no
-# longer recommended by rules_oci; see bazel-contrib/rules_oci#808.)
-#
-# Please find documentation here:
-# https://github.com/bazelbuild/rules_pkg/releases
-#
-bazel_dep(name = "rules_pkg", version = "1.4.0")
-
-#
 # tar.bzl block
 #
 # Hermetic bsdtar-backed tar rule. Used by image_publish to build OCI image

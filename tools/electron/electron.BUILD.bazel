@@ -1,4 +1,4 @@
-# The target contains only the `version` file, which is at the root of each
+# `dist` contains only the `version` file, which is at the root of each
 # archive. run.sh resolves that file to its real path and runs Electron from
 # the directory of the file. The other files are not Bazel targets: some macOS
 # file names contain spaces, and the macOS program must not run through
@@ -6,5 +6,47 @@
 filegroup(
     name = "dist",
     srcs = ["version"],
+    visibility = ["//visibility:public"],
+)
+
+# The other targets are for the package of an app. On macOS, `Electron.app` is
+# one directory for Bazel, because of the spaces in its file names.
+_MACOS_APP = glob(
+    ["*.app"],
+    allow_empty = True,
+    exclude_directories = 0,
+)
+
+filegroup(
+    name = "files",
+    srcs = _MACOS_APP + glob(["LICENSE*"]) if _MACOS_APP else glob(
+        ["**"],
+        exclude = [
+            "*.bazel",
+            "electron*",
+            "resources/default_app.asar",
+            "version",
+        ],
+    ),
+    visibility = ["//visibility:public"],
+)
+
+# The package gives the name of the app to `program` and `crash_dll`.
+filegroup(
+    name = "program",
+    srcs = glob(
+        ["electron*"],
+        allow_empty = True,
+        exclude = ["*_wer.dll"],
+    ),
+    visibility = ["//visibility:public"],
+)
+
+filegroup(
+    name = "crash_dll",
+    srcs = glob(
+        ["*_wer.dll"],
+        allow_empty = True,
+    ),
     visibility = ["//visibility:public"],
 )

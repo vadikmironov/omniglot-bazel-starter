@@ -2,6 +2,7 @@ package(default_visibility = ["//visibility:public"])
 
 exports_files([
     "electron.BUILD.bazel",
+    "package_macos.sh",
     "run.cmd",
     "run.sh",
 ])
@@ -54,23 +55,31 @@ config_setting(
     ],
 )
 
-# The tag `manual` on the two aliases prevents the download of an archive that
-# no app uses when Bazel builds `//...`.
-alias(
-    name = "dist",
-    actual = select(
-        {
-            ":linux_arm64": "@electron_linux_arm64//:dist",
-            ":linux_x64": "@electron_linux_x64//:dist",
-            ":macos_arm64": "@electron_darwin_arm64//:dist",
-            ":macos_x64": "@electron_darwin_x64//:dist",
-            ":windows_arm64": "@electron_win32_arm64//:dist",
-            ":windows_x64": "@electron_win32_x64//:dist",
-        },
-        no_match_error = "There is no Electron archive for this platform. The archives are in //tools/electron:extensions.bzl.",
-    ),
-    tags = ["manual"],
-)
+# The tag `manual` on the aliases prevents the download of an archive that no
+# app uses when Bazel builds `//...`.
+[
+    alias(
+        name = name,
+        actual = select(
+            {
+                ":linux_arm64": "@electron_linux_arm64//:" + name,
+                ":linux_x64": "@electron_linux_x64//:" + name,
+                ":macos_arm64": "@electron_darwin_arm64//:" + name,
+                ":macos_x64": "@electron_darwin_x64//:" + name,
+                ":windows_arm64": "@electron_win32_arm64//:" + name,
+                ":windows_x64": "@electron_win32_x64//:" + name,
+            },
+            no_match_error = "There is no Electron archive for this platform. The archives are in //tools/electron:extensions.bzl.",
+        ),
+        tags = ["manual"],
+    )
+    for name in [
+        "crash_dll",
+        "dist",
+        "files",
+        "program",
+    ]
+]
 
 # For a build in WSL. WSL has the CPU type of the Windows machine, so the CPU of
 # the build selects the Windows archive.

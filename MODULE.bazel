@@ -76,6 +76,22 @@ single_version_override(
 )
 # --- END feature:lint lang:cpp ---
 
+# --- BEGIN feature:electron,publish ---
+#
+# rules_pkg block
+#
+# Bazel rules for creating packages (tar, zip, deb, rpm, etc.)
+# Used for the package of an app (.zip), and by
+# binary_bundle_publish / library_archive_publish for the .zip Maven
+# artifacts. (image_publish uses tar.bzl below — pkg_tar is no
+# longer recommended by rules_oci; see bazel-contrib/rules_oci#808.)
+#
+# Please find documentation here:
+# https://github.com/bazelbuild/rules_pkg/releases
+#
+bazel_dep(name = "rules_pkg", version = "1.4.0")
+# --- END feature:electron,publish ---
+
 # --- BEGIN feature:publish ---
 #
 # Publish infrastructure
