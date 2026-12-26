@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Not real glibc versions: the test does not depend on the limit of the repository.
+# As text, 9.9 would be newer than 9.10.
+OLDER=9.9 LIMIT=9.10 NEWER=9.11
+
 check="$PWD/$CHECK"
 cp "$ZIPPER" "$TEST_TMPDIR/zipper"
 cd "$TEST_TMPDIR"
@@ -20,7 +24,7 @@ elf() {
 
 run() {
     printf '%s\n' "$@" >list
-    "$check" report 2.28 ./zipper list 2>errors
+    "$check" report "$LIMIT" ./zipper list 2>errors
 }
 
 passes() { run "$@" || fail "$* must pass: $(cat errors)"; }
@@ -31,25 +35,25 @@ fails() {
     grep -qF "$1" errors || fail "no '$1' in: $(cat errors)"
 }
 
-elf at_limit GLIBC_2.2.5 GLIBC_2.28
-elf "with space" GLIBC_2.17
+elf at_limit "GLIBC_$OLDER" "GLIBC_$LIMIT"
+elf "with space" "GLIBC_$OLDER"
 elf static
-elf lib.so GLIBC_2.34 GLIBC_2.9
-elf patch GLIBC_2.28.1
-elf dir/sub/addon.node GLIBC_2.38
-CPU='\xb7' elf arm64.so GLIBC_2.34
-CPU='\x28' elf armv6.so GLIBC_2.34
-printf 'text GLIBC_2.99\n' >text
-printf 'GLIBC_2.99\0' >not_elf
+elf lib.so "GLIBC_$NEWER" "GLIBC_$OLDER"
+elf patch "GLIBC_$LIMIT.1"
+elf dir/sub/addon.node "GLIBC_$NEWER"
+CPU='\xb7' elf arm64.so "GLIBC_$NEWER"
+CPU='\x28' elf armv6.so "GLIBC_$NEWER"
+printf 'text GLIBC_%s\n' "$NEWER" >text
+printf 'GLIBC_%s\0' "$NEWER" >not_elf
 
 passes at_limit "with space" static armv6.so text not_elf
-grep -qxF "2.28 at_limit" report || fail "report: $(cat report)"
-fails "lib.so needs glibc 2.34. The limit is 2.28" at_limit lib.so
-fails "arm64.so needs glibc 2.34" arm64.so
-fails "patch needs glibc 2.28.1" patch
-fails "dir/sub/addon.node needs glibc 2.38" dir
+grep -qxF "$LIMIT at_limit" report || fail "report: $(cat report)"
+fails "lib.so needs glibc $NEWER. The limit is $LIMIT" at_limit lib.so
+fails "arm64.so needs glibc $NEWER" arm64.so
+fails "patch needs glibc $LIMIT.1" patch
+fails "dir/sub/addon.node needs glibc $NEWER" dir
 
 mkdir jar && cp lib.so at_limit jar/
 (cd jar && ../zipper cC ../new.jar native/lib.so=lib.so && ../zipper cC ../old.jar native/lib.so=at_limit)
 passes old.jar
-fails "new.jar: native/lib.so needs glibc 2.34" new.jar
+fails "new.jar: native/lib.so needs glibc $NEWER" new.jar
