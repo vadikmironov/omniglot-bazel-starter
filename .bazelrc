@@ -89,12 +89,23 @@ common:windows --credential_helper_timeout=60s
 # build:publish --//tools/publish:generic_repo=generic-local
 # --- END feature:publish ---
 
-# --- BEGIN lang:cpp,java ---
+# --- BEGIN lang:core ---
 # Fail the build of a program that needs a glibc newer than //tools/glibc:limit.
-# Only with the hermetic LLVM toolchain, because the compiler of a host links
-# against the glibc of the host.
 build:linux --aspects=//tools/glibc:defs.bzl%glibc_aspect
-# --- END lang:cpp,java ---
+# --- END lang:core ---
+
+# --- BEGIN lang:go ---
+# Go programs without C code are static: they need no glibc and no C compiler.
+# A target with cgo sets pure = "off".
+build --@rules_go//go/config:pure
+# --- END lang:go ---
+
+# --- BEGIN lang:cpp,rust ---
+# Archive with llvm-ar, not llvm-libtool-darwin: CMake (rules_foreign_cc) and the
+# build scripts of Rust crates call the archiver with the arguments of ar.
+# https://github.com/hermeticbuild/hermetic-llvm#usage-with-rust
+build:macos --@rules_cc//cc/toolchains/args/archiver_flags:use_libtool_on_macos=false
+# --- END lang:cpp,rust ---
 
 # --- BEGIN lang:cpp ---
 ##
@@ -104,10 +115,6 @@ build:linux --aspects=//tools/glibc:defs.bzl%glibc_aspect
 # Platform-specific C++ compiler flags
 build:linux --cxxopt=-std=c++23 --cxxopt=-Werror
 build:macos --cxxopt=-std=c++23 --cxxopt=-Werror
-# Archive with llvm-ar, not llvm-libtool-darwin: CMake (rules_foreign_cc) and the
-# build scripts of Rust crates call the archiver with the arguments of ar.
-# https://github.com/hermeticbuild/hermetic-llvm#usage-with-rust
-build:macos --@rules_cc//cc/toolchains/args/archiver_flags:use_libtool_on_macos=false
 # Include external-repo headers with -isystem so diagnostics in vendored
 # headers (e.g. googletest's char8_t conversions) don't fail our first-party
 # -Werror builds. Applied to both the target and exec configurations.

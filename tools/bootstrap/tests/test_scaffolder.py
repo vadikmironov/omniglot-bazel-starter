@@ -407,20 +407,20 @@ class TestScaffolder(unittest.TestCase):
             else:
                 self.assertNotIn(marker, content, f"MODULE.bazel has unselected {lang} segment")
 
-        # LLVM segment: present when cpp OR java selected, with the package that
-        # gives clang-format to the formatters of both.
-        llvm_tools = target / "tools" / "cpp" / "llvm" / "BUILD"
-        if "cpp" in selected or "java" in selected:
-            self.assertIn(LLVM_SEGMENT_MARKER, content, "MODULE.bazel missing LLVM segment")
-            self.assertTrue(llvm_tools.exists(), "//tools/cpp/llvm missing with cpp/java")
-            self.assertTrue((target / "tools/glibc/defs.bzl").exists(), "//tools/glibc missing with cpp/java")
-            self.assertTrue(os.access(target / "tools/glibc/check.sh", os.X_OK), "check.sh is not executable")
-            self.assertIn("//tools/glibc:defs.bzl%glibc_aspect", (target / ".bazelrc").read_text())
-        else:
-            self.assertNotIn(LLVM_SEGMENT_MARKER, content, "MODULE.bazel has unwanted LLVM segment")
-            self.assertFalse(llvm_tools.exists(), "//tools/cpp/llvm present without cpp/java")
-            self.assertFalse((target / "tools/glibc").exists(), "//tools/glibc present without cpp/java")
-            self.assertNotIn("//tools/glibc", (target / ".bazelrc").read_text())
+        def only_with(langs: set[str], shipped: bool, what: str) -> None:
+            self.assertEqual(shipped, bool(langs & selected), f"{what}: must ship only with {langs}")
+
+        only_with({"cpp", "java", "rust"}, LLVM_SEGMENT_MARKER in content, "LLVM segment")
+        only_with({"cpp", "java", "rust"}, (target / "tools/cpp/BUILD").exists(), "//tools/cpp")
+        only_with({"cpp", "java"}, (target / "tools/cpp/llvm/BUILD").exists(), "//tools/cpp/llvm")
+
+        bazelrc = (target / ".bazelrc").read_text()
+        only_with({"cpp", "rust"}, "use_libtool_on_macos=false" in bazelrc, "the archiver on macOS")
+        only_with({"go"}, "@rules_go//go/config:pure" in bazelrc, "Go without cgo")
+
+        self.assertIn("//tools/glibc:defs.bzl%glibc_aspect", bazelrc)
+        self.assertTrue((target / "tools/glibc/defs.bzl").exists(), "//tools/glibc missing")
+        self.assertTrue(os.access(target / "tools/glibc/check.sh", os.X_OK), "check.sh is not executable")
 
     def _assert_format_build_content(self, target: Path, selected: set[str]) -> None:
         """tools/format/BUILD has format_multirun params only for selected."""

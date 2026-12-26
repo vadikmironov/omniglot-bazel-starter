@@ -1,14 +1,4 @@
 #
-# rules_cc block
-#
-# This repository contains a Starlark implementation of C++ rules in Bazel.
-#
-# Please find documentation here:
-# https://github.com/bazelbuild/rules_cc/releases
-#
-bazel_dep(name = "rules_cc", version = "0.2.31")
-
-#
 # rules_foreign_cc block
 #
 # Builds libraries that ship their own non-Bazel build system (CMake, Make,

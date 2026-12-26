@@ -211,6 +211,8 @@ To set a different limit, add this line to `project.bazelrc`. An empty value tur
 build:linux --//tools/glibc:limit=2.34
 ```
 
+Go programs are built without cgo. Thus they are static and need no glibc. For a target with cgo, set `pure = "off"`.
+
 ### Dependency Updates
 
 [Renovate](https://docs.renovatebot.com/) watches every manifest — `bazel_dep` versions in the MODULE segments, `tools/rust/Cargo.toml`, `go.mod`, the Maven artifact list, the `package.json` files, `tools/python/pyproject.toml` (refreshed as a whole `uv.lock` via lock-file maintenance, since the names there are unpinned), the `oci.pull` image digests, and the LLVM release in `tools/cpp/llvm_segment.MODULE.bazel` — and opens a PR per update. It runs self-hosted from [`.github/workflows/renovate.yml`](.github/workflows/renovate.yml), which regenerates `MODULE.bazel.lock`, `go.sum`, `maven_install.json` and `pnpm-lock.yaml` before each commit (setup in [`.github/workflows/README.md`](.github/workflows/README.md)). CI validates each one like any other change; merge when green. To try one locally first:

@@ -32,7 +32,7 @@ files = [
 ]
 # tools/setup holds the Bazelisk installer — every repo needs Bazel, so it
 # ships regardless of which languages or features are selected.
-directories = ["tools/setup"]
+directories = ["tools/setup", "tools/glibc"]
 
 # ---------------------------------------------------------------------------
 # Language definitions — each has a label, root config files, and directories
@@ -397,24 +397,18 @@ js = [
 ]
 # clang-format is the formatter for C++ and Java only, so .clang-format ships
 # when either is selected (OR over the comma-tag) and is skipped otherwise.
-# The LLVM toolchain shard (and its empty tools/cpp package marker) is likewise
-# shared: MODULE.bazel's `include("//tools/cpp:llvm_segment.MODULE.bazel")` is
-# gated lang:cpp,java (Java uses clang-format too), so the file, a BUILD to make
-# //tools/cpp a loadable package, and //tools/cpp/llvm (which has clang-format)
-# must ship for Java even without C++.
+# //tools/cpp/llvm has clang-format, so it ships in the same way.
+# The LLVM toolchain shard and a BUILD to make //tools/cpp a loadable package also
+# ship for Rust, which links with that toolchain.
 # Listed as composite_language_files (not a raw tools/cpp dir copy) so they are
-# skipped from the C++ tool-directory copytree and written once for either lang.
+# skipped from the C++ tool-directory copytree and written once for all of them.
 "cpp,java" = [
     ".clang-format",
-    "tools/cpp/BUILD",
     "tools/cpp/llvm/BUILD",
+]
+"cpp,java,rust" = [
+    "tools/cpp/BUILD",
     "tools/cpp/llvm_segment.MODULE.bazel",
-    # The check needs programs of the LLVM toolchain, thus it ships with it.
-    "tools/glibc/BUILD",
-    "tools/glibc/check.sh",
-    "tools/glibc/defs.bzl",
-    "tools/glibc/tests/BUILD",
-    "tools/glibc/tests/check_test.sh",
 ]
 
 # ---------------------------------------------------------------------------

@@ -17,6 +17,7 @@ go_binary(
     ],
     cdeps = ["//modules/c_library"],
     cgo = True,
+    pure = "off",
     target_compatible_with = select({
         "@platforms//os:windows": ["@platforms//:incompatible"],
         "//conditions:default": [],
