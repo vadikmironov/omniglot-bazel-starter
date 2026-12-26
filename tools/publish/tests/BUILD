@@ -33,6 +33,13 @@ binary_bundle_publish(
     binary_target = ":fake_binary",
 )
 
+binary_bundle_publish(
+    name = "test_binary_bundle_publish_no_classifier",
+    artifact_id = "test-binary",
+    binary_target = ":fake_binary",
+    classifier = "",
+)
+
 genrule(
     name = "fake_library",
     outs = ["fake_library.a"],
@@ -61,8 +68,8 @@ java_publish(
 # a label named "<binary_target>_deploy.jar" in the current package, so any
 # rule producing a file by that name satisfies the dependency.
 genrule(
-    name = "fake_java_app_deploy.jar",
-    outs = ["fake_java_app_deploy.jar.out"],
+    name = "fake_java_app",
+    outs = ["fake_java_app_deploy.jar"],
     cmd = "touch $@",
 )
 
@@ -147,6 +154,20 @@ sh_test(
         "testlib.sh",
         "//tools/publish:publish_artifact.sh",
         "//tools/publish:repackage_wheel.py",
+    ],
+)
+
+sh_test(
+    name = "publish_names_test",
+    size = "small",
+    srcs = ["publish_names_test.sh"],
+    data = [
+        "testlib.sh",
+        ":test_binary_bundle_publish",
+        ":test_binary_bundle_publish_no_classifier",
+        ":test_java_binary_publish",
+        ":test_java_publish",
+        ":test_library_archive_publish",
     ],
 )
 

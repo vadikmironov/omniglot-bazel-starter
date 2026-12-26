@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+TESTS="${TEST_SRCDIR}/_main/tools/publish/tests"
+source "${TESTS}/testlib.sh"
+
+case "$(uname -s)" in
+    Linux) system=linux ;;
+    Darwin) system=macos ;;
+    *) system=windows ;;
+esac
+cpu=$(uname -m)
+system="${system}-${cpu/arm64/aarch64}"
+
+assert_file_name() {
+    local target="$1" expected="$2" output
+    # Only the target that `bazel run` starts has a runfiles tree.
+    ln -s "${TESTS}/${target}" "${TEST_TMPDIR}/${target}"
+    ln -s "${TEST_SRCDIR}" "${TEST_TMPDIR}/${target}.runfiles"
+    output=$(DRY_RUN=1 PUBLISH_URL=https://test.invalid PUBLISH_VERSION=1.2.3 PUBLISH_MAVEN_RELEASE_REPO=releases \
+        "${TEST_TMPDIR}/${target}")
+    assert_contains "${output}" "/1.2.3/${expected}"$'\n' "${target}"
+}
+
+assert_file_name test_binary_bundle_publish "test-binary-1.2.3-${system}.zip"
+assert_file_name test_binary_bundle_publish_no_classifier "test-binary-1.2.3.zip"
+assert_file_name test_library_archive_publish "test-library-1.2.3-${system}.zip"
+assert_file_name test_java_publish "test-java-lib-1.2.3.jar"
+assert_file_name test_java_binary_publish "test-java-app-1.2.3.jar"
+
+test_summary

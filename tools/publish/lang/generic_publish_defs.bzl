@@ -19,7 +19,7 @@ def binary_bundle_publish(
         group_id = DEFAULT_MAVEN_GROUP,
         repo_name = None,
         extra_files = [],
-        classifier = "",
+        classifier = None,
         visibility = None):
     """Zips a binary (with optional extra files) and publishes to Maven coordinates.
 
@@ -34,7 +34,8 @@ def binary_bundle_publish(
             maven_release_repo or maven_snapshot_repo, falling back to
             generic_repo. Fails if nothing is configured.
         extra_files: Additional files to include in the zip archive.
-        classifier: Maven classifier (e.g., "linux-x86_64"), empty if none.
+        classifier: Maven classifier. The default is the system and the CPU
+            that the build is for (e.g., "linux-x86_64"). "" gives none.
         visibility: Bazel visibility.
     """
     zip_name = "_" + name + "_zip"
@@ -67,7 +68,7 @@ def library_archive_publish(
         group_id = DEFAULT_MAVEN_GROUP,
         repo_name = None,
         hdrs = [],
-        classifier = "",
+        classifier = None,
         visibility = None):
     """Zips a library (with optional headers) and publishes to Maven coordinates.
 
@@ -83,7 +84,8 @@ def library_archive_publish(
             maven_release_repo or maven_snapshot_repo, falling back to
             generic_repo. Fails if nothing is configured.
         hdrs: Additional header/interface files to include in the archive.
-        classifier: Maven classifier (e.g., "linux-x86_64"), empty if none.
+        classifier: Maven classifier. The default is the system and the CPU
+            that the build is for (e.g., "linux-x86_64"). "" gives none.
         visibility: Bazel visibility.
     """
     zip_name = "_" + name + "_zip"

@@ -76,7 +76,7 @@ bazel run //tools/publish:mint -- --mode dev --include-pub-targets all --dry-run
 2. **Group by version scope** — repo-wide, component set, or independent
 3. **Resolve version** — queries git tags, applies schema (semver/calver/gitdate). A release uses the tags and commits of `origin/<branch>`, a dev version those of the current checkout.
 4. **Discover targets** — for each module, `bazel query` checks whether `:publish_image` exists. Libraries and binary kinds without a configured `[image_bases]` entry simply fall through.
-5. **Execute** — for each module, runs the artifact track (`:publish`) first, then the image track (`:publish_image`) if discovered. Both invocations carry `PUBLISH_VERSION` and `PUBLISH_MODE`. `--include-pub-targets` selects which track(s) to invoke.
+5. **Execute** — for each module, runs the artifact track (`:publish`) first, then the image track (`:publish_image`) if discovered. Both invocations carry `PUBLISH_VERSION` and `PUBLISH_MODE`, and give the version to the build (see [Show the Version in a Program](#show-the-version-in-a-program)). `--include-pub-targets` selects which track(s) to invoke.
 
 In release mode, mint additionally:
 - Validates that `origin/<branch>` exists in the local clone (run `git fetch` first)
@@ -357,8 +357,21 @@ artifact discovery in Artifactory:
 - **Group:** `com.monorepo.test` (from `DEFAULT_MAVEN_GROUP` in `publish_defs.bzl`)
 - **Artifact:** kebab-case module name (e.g., `cpp-app`)
 - **Version:** resolved by mint or set via `PUBLISH_VERSION`
-- **Classifier:** platform string for native binaries (e.g., `linux-x86_64`)
+- **Classifier:** the system and the CPU that the build is for: `linux`, `macos` or `windows`, then `x86_64` or `aarch64`. A JAR has no classifier. If a JAR contains native code, set `classifier = None`.
 - **Example:** `com/monorepo/test/cpp-app/1.2.3/cpp-app-1.2.3-linux-x86_64.zip`
+
+To publish a zip without a classifier, set `classifier = ""` on its `:publish` target. `publish_gen` keeps the value.
+
+## Show the Version in a Program
+
+`mint` adds `--stamp --embed_label=<version>` to each build. A program shows its version only if it reads the value:
+
+| Language | `BUILD` file | Code | Value in a build without the two flags |
+|----------|--------------|------|----------------------------------------|
+| Go | `x_defs = {"main.version": "{BUILD_EMBED_LABEL}"}` on the `go_binary` | `var version = "dev"` | `dev` |
+| Rust | `rustc_env = {"APP_VERSION": "{BUILD_EMBED_LABEL}"}` on the `rust_binary` | `env!("APP_VERSION")` | `{BUILD_EMBED_LABEL}` |
+| C++ | `linkstamp = "version.cc"` on a `cc_library` that the program depends on | in `version.cc`: `const char kVersion[] = BUILD_EMBED_LABEL;`, with an `extern` declaration before it | `redacted` |
+| Java | nothing | property `build.label` in the resource `/build-data.properties` of the `_deploy.jar` | no property |
 
 ## OCI Coordinate Scheme
 

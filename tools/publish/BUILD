@@ -97,6 +97,14 @@ string_flag(
 
 publish_config(
     name = "publish_config",
+    system = select({
+        "@platforms//os:linux": "linux",
+        "@platforms//os:macos": "macos",
+        "@platforms//os:windows": "windows",
+    }) + "-" + select({
+        "@platforms//cpu:aarch64": "aarch64",
+        "@platforms//cpu:x86_64": "x86_64",
+    }),
     visibility = ["//visibility:public"],
 )
 

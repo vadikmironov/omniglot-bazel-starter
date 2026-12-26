@@ -311,7 +311,7 @@ def _run_publish(target: str, version: str, mode: str, cwd: Path | None = None) 
     env["PUBLISH_VERSION"] = version
     env["PUBLISH_MODE"] = mode
 
-    cmd = ["bazel", "run", "--config=publish", target]
+    cmd = ["bazel", "run", "--config=publish", "--stamp", f"--embed_label={version}", target]
     print(f"  Running: PUBLISH_VERSION={version} PUBLISH_MODE={mode} {' '.join(cmd)}")
 
     subprocess.run(cmd, check=True, cwd=cwd, env=env)
