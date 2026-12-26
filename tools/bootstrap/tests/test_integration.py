@@ -755,7 +755,7 @@ class TestIntegration(unittest.TestCase):
             f"bazel test failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
         )
 
-    def _assert_publish_gen(self, workspace: Path) -> None:
+    def _assert_publish_gen(self, workspace: Path, *, images: bool) -> None:
         """bazel run //:publish_gen must add the publish targets that the build then covers."""
         result = _bazel(workspace, "run", "//:publish_gen")
         self.assertEqual(
@@ -765,7 +765,8 @@ class TestIntegration(unittest.TestCase):
         )
         for module in ("hello_go", "hello_py"):
             build = (workspace / "modules" / module / "BUILD").read_text()
-            self.assertIn('name = "publish_image"', build, module)
+            self.assertIn('name = "publish"', build, module)
+            self.assertEqual('name = "publish_image"' in build, images, module)
 
     def _assert_module_lock_is_whole(self, workspace: Path) -> None:
         """The check a repo's CI runs: no module extension has a stale or missing entry."""
@@ -860,7 +861,7 @@ class TestIntegration(unittest.TestCase):
             if "publish" in features:
                 _log(f"[{name}] publish_gen …")
                 t0 = time.monotonic()
-                self._assert_publish_gen(workspace)
+                self._assert_publish_gen(workspace, images="publish_images" in features)
                 _log(f"[{name}] publish_gen OK ({time.monotonic() - t0:.1f}s)")
 
             _log(f"[{name}] build …")
@@ -925,8 +926,12 @@ class TestIntegration(unittest.TestCase):
         self._run_full_check({"js"}, {"electron"})
 
     def test_python_go_publish(self) -> None:
-        """The publish feature without C++ and js: publish targets, images and mint."""
+        """The publish feature without C++ and js: publish targets and mint, no images."""
         self._run_full_check({"python", "go"}, {"publish"})
+
+    def test_python_go_publish_images(self) -> None:
+        """The publish_images feature on top of publish: images too."""
+        self._run_full_check({"python", "go"}, {"publish", "publish_images"})
 
     # Multi-language subsets cover cross-language integration via the positive
     # build/test only (lint-negative is single-language, see _run_full_check).

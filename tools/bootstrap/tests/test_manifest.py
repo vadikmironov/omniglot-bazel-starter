@@ -112,10 +112,10 @@ class TestLoadManifest(unittest.TestCase):
         self.assertNotIn("tools/publish", self.manifest.core_directories)
 
     def test_publish_feature(self) -> None:
-        """The publish feature is declared with go as a required language."""
+        """The publish feature needs go for its generator and python for mint."""
         self.assertIn("publish", self.manifest.features)
         feat = self.manifest.features["publish"]
-        self.assertEqual(feat.requires, ["go"])
+        self.assertEqual(feat.requires, ["go", "python"])
         self.assertIn("tools/publish", feat.directories)
         self.assertIn(".publish.toml", feat.composite_files)
         # tools/publish/BUILD is section-filtered so its ruff lint_test is gated.
@@ -124,6 +124,15 @@ class TestLoadManifest(unittest.TestCase):
         # enumerated under both features (see test_lint_feature for the lint side).
         self.assertIn("tools/gazelle/directives/directives.go", feat.composite_files)
         self.assertIn("tools/gazelle/vocab/vocab.go", feat.composite_files)
+
+    def test_publish_images_feature(self) -> None:
+        """publish_images builds on publish and drops its own files, one by one,
+        from the directory of publish."""
+        feat = self.manifest.features["publish_images"]
+        self.assertEqual(feat.requires_features, ["publish"])
+        self.assertEqual(feat.split_from, "publish")
+        for rel in self.manifest.excluded_when_feature_absent["publish_images"]:
+            self.assertTrue(rel.startswith("tools/publish/"), rel)
 
     def test_lint_feature(self) -> None:
         """The lint feature owns the linter aspect files and the gazelle extension.

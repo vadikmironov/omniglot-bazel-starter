@@ -3,7 +3,11 @@ load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_python//python:defs.bzl", "py_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//tools/publish/lang:generic_publish_defs.bzl", "binary_bundle_publish", "library_archive_publish")
+
+# --- BEGIN feature:publish_images ---
 load("//tools/publish/lang:image_publish_defs.bzl", "image_publish")
+# --- END feature:publish_images ---
+
 load("//tools/publish/lang:java_publish_defs.bzl", "java_binary_publish", "java_publish")
 
 # =========================================================================
@@ -68,41 +72,6 @@ java_binary_publish(
     binary_target = ":fake_java_app",
 )
 
-# image_publish produces a public sh_binary <name> that wraps an
-# oci_push, alongside private _<name>_app_layer / _<name>_image /
-# _<name>_image_linux / _<name>_push / _<name>_gen intermediates.
-image_publish(
-    name = "test_image_publish",
-    artifact_id = "test-image",
-    base = "@gcr_io_distroless_static",
-    binary_target = ":fake_binary",
-    entrypoint = ["/app/fake_binary.sh"],
-    strip_prefix = package_name(),
-)
-
-# Java-shaped fixture: exercises the {runtime_args} placeholder + cmd.
-image_publish(
-    name = "test_image_publish_with_runtime_args",
-    artifact_id = "test-image-args",
-    base = "@gcr_io_distroless_static",
-    binary_target = ":fake_binary",
-    cmd = [
-        "--config",
-        "/etc/app.yaml",
-    ],
-    entrypoint = [
-        "java",
-        "{runtime_args}",
-        "-jar",
-        "/app/fake.jar",
-    ],
-    runtime_args = [
-        "-Xmx2g",
-        "-XX:+UseG1GC",
-    ],
-    strip_prefix = package_name(),
-)
-
 build_test(
     name = "publish_macros_build_test",
     targets = [
@@ -110,8 +79,6 @@ build_test(
         ":test_library_archive_publish",
         ":test_java_publish",
         ":test_java_binary_publish",
-        ":test_image_publish",
-        ":test_image_publish_with_runtime_args",
     ],
 )
 
@@ -190,6 +157,54 @@ py_test(
     data = ["//tools/publish:repackage_wheel.py"],
 )
 
+# --- BEGIN feature:publish_images ---
+# =========================================================================
+# Container images
+# =========================================================================
+
+# image_publish produces a public sh_binary <name> that wraps an
+# oci_push, alongside private _<name>_app_layer / _<name>_image /
+# _<name>_image_linux / _<name>_push / _<name>_gen intermediates.
+image_publish(
+    name = "test_image_publish",
+    artifact_id = "test-image",
+    base = "@gcr_io_distroless_static",
+    binary_target = ":fake_binary",
+    entrypoint = ["/app/fake_binary.sh"],
+    strip_prefix = package_name(),
+)
+
+# Java-shaped fixture: exercises the {runtime_args} placeholder + cmd.
+image_publish(
+    name = "test_image_publish_with_runtime_args",
+    artifact_id = "test-image-args",
+    base = "@gcr_io_distroless_static",
+    binary_target = ":fake_binary",
+    cmd = [
+        "--config",
+        "/etc/app.yaml",
+    ],
+    entrypoint = [
+        "java",
+        "{runtime_args}",
+        "-jar",
+        "/app/fake.jar",
+    ],
+    runtime_args = [
+        "-Xmx2g",
+        "-XX:+UseG1GC",
+    ],
+    strip_prefix = package_name(),
+)
+
+build_test(
+    name = "image_publish_build_test",
+    targets = [
+        ":test_image_publish",
+        ":test_image_publish_with_runtime_args",
+    ],
+)
+
 py_test(
     name = "test_docker_login_helper",
     size = "small",
@@ -203,3 +218,4 @@ py_test(
     srcs = ["test_image_push.py"],
     data = [":test_image_publish"],
 )
+# --- END feature:publish_images ---

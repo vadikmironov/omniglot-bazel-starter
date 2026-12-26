@@ -12,7 +12,9 @@
 //     java_binary_publish) and is emitted as :publish.
 //   - Binary canonicals (cc_binary, go_binary, java_binary, py_binary,
 //     rust_binary) additionally emit :publish_image (image_publish) when
-//     [image_bases] in .publish.toml configures a base for that kind.
+//     [image_bases] in .publish.toml configures a base for that kind. This
+//     needs the publish_images feature: without it, the extension emits no
+//     :publish_image and reaps the existing ones.
 //
 // Convention violations — no canonical found, canonical with non-publishable
 // kind, [image_bases] missing for an in-scope binary kind — are reported as
@@ -112,6 +114,9 @@ type publishLang struct {
 	imgCfg     imageConfig
 	convLoaded bool
 
+	// images is set when the repo has the publish_images feature.
+	images bool
+
 	// strict is bound to the -publish_strict flag in RegisterFlags.
 	// Consulted by warn() in generate.go to decide log.Printf vs
 	// log.Fatalf.
@@ -136,7 +141,13 @@ type publishLang struct {
 
 // NewLanguage is the entrypoint gazelle_binary calls to obtain an
 // instance of this extension.
-func NewLanguage() language.Language { return &publishLang{} }
+func NewLanguage() language.Language {
+	p := &publishLang{}
+	// --- BEGIN feature:publish_images ---
+	p.images = true
+	// --- END feature:publish_images ---
+	return p
+}
 
 func (*publishLang) Name() string { return extName }
 

@@ -34,16 +34,19 @@ schema = "{semver}"
 #   Prepended (with a "-" separator) to the kebab-cased package basename
 #   to form the wheel distribution name. e.g. prefix "omniglot-bazel-starter" +
 #   package "python_lib" → "omniglot-bazel-starter-python-lib".
+# --- BEGIN feature:publish_images ---
 #
 # image_app_prefix:
 #   In-image filesystem prefix passed to each image_publish rule's
 #   app_prefix attribute. Empty string is allowed (binary lands at tar
 #   root); leading/trailing slashes and ".." segments are rejected.
 #   Default "app" if omitted.
+# --- END feature:publish_images ---
 # -----------------------------------------------------------------------------
 [conventions]
 path_patterns = ["modules/**"]
 python_distribution_prefix = "omniglot-bazel-starter"
+# --- BEGIN feature:publish_images ---
 image_app_prefix = "app"
 
 # -----------------------------------------------------------------------------
@@ -64,6 +67,7 @@ py_binary = "@gcr_io_distroless_python3"
 go_binary = "@gcr_io_distroless_static"
 rust_binary = "@gcr_io_distroless_cc"
 cc_binary = "@gcr_io_distroless_cc"
+# --- END feature:publish_images ---
 
 # -----------------------------------------------------------------------------
 # Version schemas

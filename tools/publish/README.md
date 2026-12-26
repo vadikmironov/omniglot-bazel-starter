@@ -5,6 +5,9 @@ Publish artifacts to Artifactory, Nexus, or Gitea package registries
 `mint` invocation handles version resolution, tagging, and pushes to
 both registry types in a coordinated run.
 
+The parts about container images apply only to a repository with the
+`publish_images` feature of the bootstrap tool.
+
 ## Quick Start
 
 ```bash

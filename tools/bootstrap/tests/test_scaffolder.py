@@ -104,6 +104,17 @@ _MODULE_USE_REPO_RE = re.compile(r"use_repo\(([^)]*)\)", re.S)
 # The package of an absolute label in a BUILD or .bzl file.
 _PACKAGE_LABEL_RE = re.compile(r"\"//(?!visibility:)([\w/.-]+)[:\"]")
 
+# The files that ship only with publish_images.
+_PUBLISH_IMAGES_FILES = (
+    "tools/publish/IMAGE_PUBLISH_SPEC.md",
+    "tools/publish/docker_login_helper.py",
+    "tools/publish/lang/image_publish_defs.bzl",
+    "tools/publish/patches",
+    "tools/publish/publish_segment.MODULE.bazel",
+    "tools/publish/tests/test_docker_login_helper.py",
+    "tools/publish/tests/test_image_push.py",
+)
+
 
 def _visible_repos(target: Path) -> set[str]:
     """Repository names the scaffold's MODULE files make visible, plus Bazel's own."""
@@ -497,11 +508,9 @@ class TestScaffolder(unittest.TestCase):
             self.assertNotIn("tools/publish/", ruff_path.read_text(), "tools/publish/ leaked into .ruff.toml")
 
     def _assert_publish_present(self, target: Path) -> None:
-        """Publish feature on: tools/publish dir, .publish.toml, include line present."""
+        """Publish feature on: tools/publish dir, .publish.toml, generator present."""
         self.assertTrue((target / "tools" / "publish").is_dir(), "tools/publish/ missing from publish scaffold")
         self.assertTrue((target / ".publish.toml").exists(), ".publish.toml missing from publish scaffold")
-        module_bazel = (target / "MODULE.bazel").read_text()
-        self.assertIn("publish_segment.MODULE.bazel", module_bazel)
         self.assertIn('name = "publish_gen"', (target / "BUILD").read_text())
         # A label of a package that the selection does not ship breaks `bazel build //...`.
         publish = target / "tools" / "publish"
@@ -649,6 +658,27 @@ class TestScaffolder(unittest.TestCase):
         # Go segment is present because publish requires go.
         module_bazel = (target / "MODULE.bazel").read_text()
         self.assertIn("go_segment.MODULE.bazel", module_bazel)
+
+    def test_publish_images_feature(self) -> None:
+        """Only publish_images brings the image rules, their modules and settings."""
+        for features in ({"publish"}, {"publish_images"}):
+            with self.subTest(features=features):
+                target = self._scaffold({"python", "go"}, features=features)
+                self._assert_publish_present(target)
+                images = "publish_images" in features
+                shipped = {rel: (target / rel).exists() for rel in _PUBLISH_IMAGES_FILES}
+                self.assertEqual(shipped, dict.fromkeys(_PUBLISH_IMAGES_FILES, images))
+                for rel, text in (
+                    ("MODULE.bazel", "publish_segment.MODULE.bazel"),
+                    (".publish.toml", "image_app_prefix"),
+                    (".publish.toml", "[image_bases]"),
+                    ("tools/publish/BUILD", "docker_login_helper"),
+                    ("tools/publish/BUILD", "image_platform"),
+                    ("tools/publish/tests/BUILD", "image"),
+                    ("tools/publish/gazelle/lang.go", "p.images = true"),
+                    ("README.md", "container images"),
+                ):
+                    self.assertEqual(text in (target / rel).read_text(), images, f"{rel}: {text}")
 
     def test_lint_feature_with_go(self) -> None:
         """Lint feature selected with Go: gazelle subdir + lint_gen rule ship."""

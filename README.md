@@ -44,7 +44,7 @@ It walks you through:
 
 - **Target directory** and **repository name** — the module name is rewritten everywhere
 - **Languages** — any subset of Python, Rust, C++, Java, Go, JavaScript/TypeScript
-- **Optional features** — `lint` (the full static-analysis pipeline), `remote caching`, `publish`, `electron`, `host_toolchains` (the compilers, interpreters and SDKs of the machine) and `vendor_toolchains` (Amazon Corretto JDKs, downloaded GCC and Clang); each auto-adds the languages or features it requires
+- **Optional features** — `lint` (the full static-analysis pipeline), `remote caching`, `publish`, `publish_images` (container images for `publish`), `electron`, `host_toolchains` (the compilers, interpreters and SDKs of the machine) and `vendor_toolchains` (Amazon Corretto JDKs, downloaded GCC and Clang); each auto-adds the languages or features it requires
 - **Code directory** — the top-level dir that holds your modules/services/apps
 
 After scaffolding it can refresh dependency lock files and run per-feature finalizers (`lint_gen`, `publish_gen`), then formats the generated Bazel files. The summary prints your `cd` / `bazel build //...` next steps.
