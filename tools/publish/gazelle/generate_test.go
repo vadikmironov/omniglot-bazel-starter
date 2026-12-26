@@ -262,6 +262,7 @@ func ruleNames(rules []*rule.Rule) []string {
 func langWithBase() *publishLang {
 	return &publishLang{
 		convLoaded: true,
+		images:     true,
 		imgCfg:     imageConfig{AppPrefix: "app", Bases: map[string]string{"cc_binary": "@base"}},
 	}
 }
@@ -342,11 +343,21 @@ func TestGenerateRules_MissingBase_DoesNotReapImage(t *testing.T) {
 	t.Parallel()
 	// No image base configured → image is skipped with a warning, but an
 	// existing :publish_image must NOT be reaped (config gap ≠ opt-out).
-	p := &publishLang{convLoaded: true, imgCfg: imageConfig{AppPrefix: "app", Bases: map[string]string{}}}
+	p := &publishLang{convLoaded: true, images: true, imgCfg: imageConfig{AppPrefix: "app", Bases: map[string]string{}}}
 	res := p.GenerateRules(language.GenerateArgs{
 		File: parseBuild(t, "modules/foo", ccBinaryBuild), Rel: "modules/foo",
 	})
 	assertResult(t, res, []string{"publish"}, nil)
+}
+
+func TestGenerateRules_NoImagesFeature_ReapsImageKeepsArtifact(t *testing.T) {
+	t.Parallel()
+	p := langWithBase()
+	p.images = false
+	res := p.GenerateRules(language.GenerateArgs{
+		File: parseBuild(t, "modules/foo", ccBinaryBuild), Rel: "modules/foo",
+	})
+	assertResult(t, res, []string{"publish"}, []string{"publish_image"})
 }
 
 func TestGenerateRules_OutOfScope_NoReap(t *testing.T) {

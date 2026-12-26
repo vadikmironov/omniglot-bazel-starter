@@ -92,12 +92,12 @@ single_version_override(
 bazel_dep(name = "rules_pkg", version = "1.4.0")
 # --- END feature:electron,publish ---
 
-# --- BEGIN feature:publish ---
+# --- BEGIN feature:publish_images ---
 #
-# Publish infrastructure
+# Container images
 #
 include("//tools/publish:publish_segment.MODULE.bazel")
-# --- END feature:publish ---
+# --- END feature:publish_images ---
 
 # --- BEGIN feature:coverage ---
 #

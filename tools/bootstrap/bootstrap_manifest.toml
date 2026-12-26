@@ -91,6 +91,8 @@ directories = ["tools/js"]
 #   requires_features - list of feature keys auto-promoted when selected
 #   former_names      - earlier keys of the feature; a marker that records one
 #                       reads back as this feature
+#   split_from        - the feature that this one was a part of; a marker from
+#                       before the split reads back as both
 #   directories       - tool directories copied when feature is selected
 #   files             - individual files copied when feature is selected
 #   language_files    - raw-copy files added when feature AND a language match
@@ -98,16 +100,19 @@ directories = ["tools/js"]
 # Section markers use the form: # --- BEGIN feature:<name> --- / END
 # ---------------------------------------------------------------------------
 [features.publish]
-label = "Publishing (Maven / PyPI / OCI via mint)"
-requires = ["go"]
+label = "Publishing (Maven / PyPI / generic registries via mint)"
+requires = ["go", "python"]
 directories = ["tools/publish"]
 composite_files = [
     ".publish.toml",
     # Section-filtered rather than raw-copied so its ruff lint_test can be
     # gated behind the lint feature.
     "tools/publish/BUILD",
-    # Section-filtered: a part of its targets tests the example modules.
+    # Section-filtered: a part of its targets tests the example modules or the
+    # images.
     "tools/publish/tests/BUILD",
+    # Section-filtered: publish_images turns on the image rules here.
+    "tools/publish/gazelle/lang.go",
     # Shared gazelle directive vocabulary — see the [features.lint] note. Owned
     # by lint OR publish, so listed identically under both (de-duped in
     # resolve_files); pruned only once both are dropped.
@@ -116,6 +121,15 @@ composite_files = [
     "tools/gazelle/vocab/vocab.go",
     "tools/gazelle/vocab/BUILD",
 ]
+
+[features.publish_images]
+label = "Container images for publish (OCI, distroless bases)"
+requires_features = ["publish"]
+split_from = "publish"
+# Its files are in the directory of publish, so they are dropped one by one via
+# `[exclude.when_feature_absent]` below. The include of its MODULE segment, its
+# targets in tools/publish and its settings in .publish.toml have
+# feature:publish_images markers.
 
 [features.lint]
 label = "Linting & static analysis (lint_test aspects, tool deps, gazelle autogen)"
@@ -488,6 +502,17 @@ vendor_toolchains = [
     "tools/java/toolchains/local_corretto_toolchains_setup.ps1",
     "tools/java/toolchains/local_corretto_toolchains_setup.sh",
     "tools/java/toolchains/remote_corretto_toolchains.bzl",
+]
+
+# The files of publish_images are in the directory of publish.
+publish_images = [
+    "tools/publish/IMAGE_PUBLISH_SPEC.md",
+    "tools/publish/docker_login_helper.py",
+    "tools/publish/lang/image_publish_defs.bzl",
+    "tools/publish/patches",
+    "tools/publish/publish_segment.MODULE.bazel",
+    "tools/publish/tests/test_docker_login_helper.py",
+    "tools/publish/tests/test_image_push.py",
 ]
 
 # ---------------------------------------------------------------------------

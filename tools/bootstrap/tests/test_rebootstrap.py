@@ -879,6 +879,7 @@ class TestComputePruneSet(_ScaffoldHarness):
             ".publish.toml",
             "tools/publish/BUILD",
             "tools/publish/tests/BUILD",
+            "tools/publish/gazelle/lang.go",
             # lint-owned: the gazelle extension is enumerated file-by-file (no
             # verbatim directory), so each composite file is owned individually.
             "tools/lint/linters.bzl",
@@ -923,6 +924,12 @@ class TestComputePruneSet(_ScaffoldHarness):
     def test_remove_electron_prunes_only_its_directory(self) -> None:
         prune = compute_prune_set(self.manifest, {"js"}, {"electron"}, {"js"}, set())
         self.assertEqual(prune, {"tools/electron"})
+
+    def test_remove_publish_images_prunes_only_its_files(self) -> None:
+        prune = compute_prune_set(
+            self.manifest, {"python", "go"}, {"publish", "publish_images"}, {"python", "go"}, {"publish"}
+        )
+        self.assertEqual(prune, set(self.manifest.excluded_when_feature_absent["publish_images"]))
 
     def test_remove_vendor_toolchains_prunes_only_its_files(self) -> None:
         prune = compute_prune_set(
@@ -1133,6 +1140,18 @@ class TestBootstrapMarker(_ScaffoldHarness):
         )
         _, features, _ = read_bootstrap_marker(target, self.manifest) or (None, None, None)
         self.assertEqual(features, {"host_toolchains", "lint"})
+
+    def test_read_marker_from_before_a_split_adds_the_new_feature(self) -> None:
+        """publish_images was a part of publish: a repo from before the split
+        keeps its images, with or without an inventory in its marker."""
+        target = self._fresh_target()
+        self._scaffold_into(target, {"python", "go"}, features={"publish", "publish_images"})
+        marker = target / BOOTSTRAP_MARKER_FILE
+        old = marker.read_text().replace('features = ["publish", "publish_images"]', 'features = ["publish"]')
+        for text in (old, old.split("[files]")[0]):
+            marker.write_text(text)
+            _, features, _ = read_bootstrap_marker(target, self.manifest) or (None, None, None)
+            self.assertEqual(features, {"publish", "publish_images"})
 
     def test_read_marker_absent_or_malformed_is_none(self) -> None:
         target = self._fresh_target()

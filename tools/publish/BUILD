@@ -21,7 +21,6 @@ exports_files(
     [
         "publish_artifact.sh",
         "credential-helper",
-        "docker_login_helper.py",
         "netrc_lib.sh",
         "repackage_wheel.py",
     ],
@@ -101,16 +100,6 @@ publish_config(
     visibility = ["//visibility:public"],
 )
 
-# The platform that image_publish builds each container image for.
-platform(
-    name = "image_platform",
-    constraint_values = [
-        "@platforms//cpu:x86_64",
-        "@platforms//os:linux",
-    ],
-    visibility = ["//visibility:public"],
-)
-
 # =========================================================================
 # mint — publish orchestrator
 # =========================================================================
@@ -150,21 +139,36 @@ ruff_test(
 )
 # --- END feature:lint ---
 
+# --- BEGIN feature:publish_images ---
 # =========================================================================
-# docker-login-helper — populates ~/.docker/config.json for image_publish
+# Container images (image_publish)
 # =========================================================================
 
+# The platform that image_publish builds each container image for.
+platform(
+    name = "image_platform",
+    constraint_values = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    visibility = ["//visibility:public"],
+)
+
+exports_files(["docker_login_helper.py"])
+
+# Populates ~/.docker/config.json before a push.
 py_binary(
     name = "docker_login_helper",
     srcs = ["docker_login_helper.py"],
     visibility = ["//visibility:public"],
 )
+# --- END feature:publish_images ---
 
-# --- BEGIN feature:lint ---
+# --- BEGIN feature:lint feature:publish_images ---
 ruff_test(
     name = "docker_login_helper.lint",
     size = "small",
     srcs = [":docker_login_helper"],
     tags = ["lint"],
 )
-# --- END feature:lint ---
+# --- END feature:lint feature:publish_images ---

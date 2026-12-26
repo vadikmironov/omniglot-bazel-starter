@@ -139,13 +139,13 @@ func inImagePath(appPrefix, basename string) string {
 //
 // :publish is additionally suppressed by # gazelle:publish_ignore_artifact;
 // :publish_image is suppressed by # gazelle:publish_ignore_image, by the
-// canonical not being a binary kind, or by [image_bases] missing an entry
-// for that kind.
+// canonical not being a binary kind, by [image_bases] missing an entry
+// for that kind, or by a repo without the publish_images feature.
 //
 // Reaping (Empty) is driven by *explicit* opt-out only — publish_ignore,
-// publish_ignore_artifact/_image, the no-publish tag, and -publish_remove all
-// reap the rule(s) of the track they suppress, so adding the opt-out cleans up
-// the orphan. A missing [image_bases] entry or a renamed/absent canonical is a
+// publish_ignore_artifact/_image, the no-publish tag, -publish_remove, and a
+// repo without publish_images all reap the rule(s) of the track they suppress,
+// so adding the opt-out cleans up the orphan. A missing [image_bases] entry or a renamed/absent canonical is a
 // warning, not an opt-out: those deliberately leave existing rules alone, so a
 // transient config gap never silently deletes a working rule. publish_ignore_keep
 // and out-of-scope reap nothing.
@@ -225,7 +225,7 @@ func (p *publishLang) GenerateRules(args language.GenerateArgs) language.Generat
 	}
 	// Image track (binaries only).
 	if binding.role == roleBinary {
-		if p.ignoredImage[args.Rel] {
+		if !p.images || p.ignoredImage[args.Rel] {
 			empty = append(empty, ownedRules(args, isImageKind)...)
 		} else if img := p.buildImageRule(canonical, args.Rel, baseName); img != nil {
 			gen = append(gen, img)

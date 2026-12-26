@@ -41,6 +41,9 @@ class FeatureConfig:
     # Keys this feature had before a rename. A marker that records an old key
     # reads back as this feature.
     former_names: list[str] = field(default_factory=list)
+    # The feature that this one was a part of. A marker from before the split
+    # records only that one, and reads back as both.
+    split_from: str | None = None
     files: list[str] = field(default_factory=list)
     directories: list[str] = field(default_factory=list)
     composite_files: list[str] = field(default_factory=list)
@@ -109,6 +112,7 @@ def load_manifest(manifest_path: Path) -> BootstrapManifest:
             requires=value.get("requires", []),
             requires_features=value.get("requires_features", []),
             former_names=value.get("former_names", []),
+            split_from=value.get("split_from"),
             files=value.get("files", []),
             directories=value.get("directories", []),
             composite_files=value.get("composite_files", []),
@@ -592,6 +596,8 @@ def read_bootstrap_marker(
     and features are intersected with the manifest's known keys, so a stale or
     hand-edited entry can't smuggle in an unknown owner. A feature recorded
     under a former name (``former_names``) reads back under its current name.
+    A feature that was split off (``split_from``) is added when the marker is
+    from before the split: its inventory then lists a file of the new feature.
     """
     path = target_path / BOOTSTRAP_MARKER_FILE
     if not path.is_file():
@@ -604,4 +610,11 @@ def read_bootstrap_marker(
     languages = {x for x in repo.get("languages", []) if x in manifest.languages}
     renamed = {old: key for key, feat in manifest.features.items() for old in feat.former_names}
     features = {renamed.get(x, x) for x in repo.get("features", [])} & manifest.features.keys()
+    inventory = read_bootstrap_inventory(target_path)
+    for key, feat in manifest.features.items():
+        # A marker with no inventory is older than each split.
+        if feat.split_from in features and (
+            inventory is None or not inventory.keys().isdisjoint(manifest.excluded_when_feature_absent[key])
+        ):
+            features.add(key)
     return languages, features, module_dir

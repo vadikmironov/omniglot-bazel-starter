@@ -363,10 +363,15 @@ Hooks are configured in `.pre-commit-config.yaml`.
 ## Publishing
 
 Artifact publishing is orchestrated by `mint`, which resolves versions from git
-tags and `.publish.toml` and pushes to Maven / PyPI registries and OCI images.
+tags and `.publish.toml` and pushes to Maven, PyPI and generic registries.
+# --- END feature:publish ---
+# --- BEGIN feature:publish_images ---
+It also pushes container images (`--include-pub-targets images`).
+# --- END feature:publish_images ---
+# --- BEGIN feature:publish ---
 
 ```bash
-# Publish all modules (dev version) — both tracks
+# Publish all modules (dev version)
 bazel run //tools/publish:mint -- --mode dev --include-pub-targets all
 
 # Publish a release from a branch
