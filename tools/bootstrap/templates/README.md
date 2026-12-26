@@ -104,7 +104,8 @@ bazel mod deps --lockfile_mode=update                                 # Bazel  â
 ## Oldest glibc on Linux
 
 A Linux build fails if a program, or a library that it brings with it, needs a glibc newer
-than 2.28 (RHEL 8). `tools/glibc` checks the programs of all languages, for x86-64 and ARM64.
+than 2.28. The first releases with glibc 2.28 or later are Debian 10, Fedora 29, RHEL 8, and Ubuntu 18.10
+(20.04 for LTS). `tools/glibc` checks the programs of all languages, for x86-64 and ARM64.
 To set a different limit, add this line to `project.bazelrc`. An empty value turns the check off.
 
 ```

@@ -90,9 +90,9 @@ common:windows --credential_helper_timeout=60s
 # --- END feature:publish ---
 
 # --- BEGIN lang:cpp,java ---
-# Fail the build of a program that needs a glibc newer than 2.28 (RHEL 8). The
-# limit is a flag: //tools/glibc:limit. Only with the hermetic LLVM toolchain,
-# because the compiler of a host links against the glibc of the host.
+# Fail the build of a program that needs a glibc newer than 2.28. The limit is a
+# flag: //tools/glibc:limit. Only with the hermetic LLVM toolchain, because the
+# compiler of a host links against the glibc of the host.
 build:linux --aspects=//tools/glibc:defs.bzl%glibc_aspect
 # --- END lang:cpp,java ---
 
