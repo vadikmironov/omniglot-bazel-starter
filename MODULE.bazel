@@ -113,13 +113,14 @@ include("//tools/coverage:coverage_segment.MODULE.bazel")
 include("//tools/python:python_segment.MODULE.bazel")
 # --- END lang:python ---
 
-# --- BEGIN lang:cpp,java ---
+# --- BEGIN lang:cpp,java,rust ---
 #
 # LLVM toolchain bazel modules shard which is shared by C++ (default C/C++
-# toolchain) and Java (clang-format is the formatter for Java and C++).
+# toolchain), Rust (its linker) and Java (clang-format is the formatter for
+# Java and C++).
 #
 include("//tools/cpp:llvm_segment.MODULE.bazel")
-# --- END lang:cpp,java ---
+# --- END lang:cpp,java,rust ---
 
 # --- BEGIN lang:cpp ---
 #

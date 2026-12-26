@@ -100,7 +100,6 @@ bazel run //tools/js:pnpm_lock                                        # JS/TS  â
 bazel mod deps --lockfile_mode=update                                 # Bazel  â€” MODULE.bazel.lock as a whole, after any command above
 ```
 
-# --- BEGIN lang:cpp,java ---
 ## Oldest glibc on Linux
 
 A Linux build fails if a program, or a library that it brings with it, needs a glibc newer
@@ -112,7 +111,10 @@ To set a different limit, add this line to `project.bazelrc`. An empty value tur
 build:linux --//tools/glibc:limit=2.34
 ```
 
-# --- END lang:cpp,java ---
+# --- BEGIN lang:go ---
+Go programs are built without cgo. Thus they are static and need no glibc. For a target with cgo, set `pure = "off"`.
+
+# --- END lang:go ---
 # --- BEGIN feature:host_toolchains lang:cpp,python,java,go ---
 ## Other Toolchains
 

@@ -1,9 +1,19 @@
 #
+# rules_cc block
+#
+# This repository contains a Starlark implementation of C++ rules in Bazel.
+#
+# Please find documentation here:
+# https://github.com/bazelbuild/rules_cc/releases
+#
+bazel_dep(name = "rules_cc", version = "0.2.31")
+
+#
 # llvm block (Linux and macOS)
 #
 # hermetic-llvm: the default C++ toolchain on Linux and macOS, and the
 # clang-format, clang-tidy and llvm-symbolizer that the tools here use
-# (//tools/cpp/llvm). Programs that it builds run on glibc 2.28 (RHEL 8) and
+# (//tools/cpp/llvm). Programs that it builds run on glibc 2.28 and
 # later, and on macOS 14 and later. On Windows, Bazel uses the auto-configured
 # MSVC toolchain from Visual Studio Build Tools.
 #
