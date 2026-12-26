@@ -200,6 +200,17 @@ bazel mod tidy                                                        # Bazel  �
 bazel mod deps --lockfile_mode=update                                 # Bazel  — MODULE.bazel.lock as a whole, after any command above
 ```
 
+### Oldest glibc on Linux
+
+A Linux build fails if a program, or a library that it brings with it, needs a glibc newer
+than 2.28. The first releases with glibc 2.28 or later are Debian 10, Fedora 29, RHEL 8, and Ubuntu 18.10
+(20.04 for LTS). [`tools/glibc`](tools/glibc/defs.bzl) checks the programs of all languages, for x86-64 and ARM64.
+To set a different limit, add this line to `project.bazelrc`. An empty value turns the check off.
+
+```
+build:linux --//tools/glibc:limit=2.34
+```
+
 ### Dependency Updates
 
 [Renovate](https://docs.renovatebot.com/) watches every manifest — `bazel_dep` versions in the MODULE segments, `tools/rust/Cargo.toml`, `go.mod`, the Maven artifact list, the `package.json` files, `tools/python/pyproject.toml` (refreshed as a whole `uv.lock` via lock-file maintenance, since the names there are unpinned), the `oci.pull` image digests, and the LLVM release in `tools/cpp/llvm_segment.MODULE.bazel` — and opens a PR per update. It runs self-hosted from [`.github/workflows/renovate.yml`](.github/workflows/renovate.yml), which regenerates `MODULE.bazel.lock`, `go.sum`, `maven_install.json` and `pnpm-lock.yaml` before each commit (setup in [`.github/workflows/README.md`](.github/workflows/README.md)). CI validates each one like any other change; merge when green. To try one locally first:

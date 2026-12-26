@@ -409,6 +409,12 @@ js = [
     "tools/cpp/BUILD",
     "tools/cpp/llvm/BUILD",
     "tools/cpp/llvm_segment.MODULE.bazel",
+    # The check needs programs of the LLVM toolchain, thus it ships with it.
+    "tools/glibc/BUILD",
+    "tools/glibc/check.sh",
+    "tools/glibc/defs.bzl",
+    "tools/glibc/tests/BUILD",
+    "tools/glibc/tests/check_test.sh",
 ]
 
 # ---------------------------------------------------------------------------

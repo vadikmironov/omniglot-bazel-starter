@@ -89,6 +89,13 @@ common:windows --credential_helper_timeout=60s
 # build:publish --//tools/publish:generic_repo=generic-local
 # --- END feature:publish ---
 
+# --- BEGIN lang:cpp,java ---
+# Fail the build of a program that needs a glibc newer than //tools/glibc:limit.
+# Only with the hermetic LLVM toolchain, because the compiler of a host links
+# against the glibc of the host.
+build:linux --aspects=//tools/glibc:defs.bzl%glibc_aspect
+# --- END lang:cpp,java ---
+
 # --- BEGIN lang:cpp ---
 ##
 ## C++ specific flags for default toolchain
@@ -190,6 +197,11 @@ build:gcc_host --cxxopt=-Wall
 build:clang_host --platforms=//tools/cpp/toolchains:x86_64_linux_platform
 build:clang_host --extra_toolchains=//tools/cpp/toolchains:host_clang_cc_toolchain_for_linux_x86_64
 build:clang_host --cxxopt=-Wall
+
+# These compilers link against the glibc of the host.
+build:gcc_host_debug --//tools/glibc:limit=
+build:gcc_host --//tools/glibc:limit=
+build:clang_host --//tools/glibc:limit=
 # --- END feature:host_toolchains lang:cpp ---
 # --- BEGIN feature:host_toolchains lang:cpp lang:rust ---
 # rustc puts the toolchain's libraries before a crate's C++ link_deps (e.g.
@@ -232,6 +244,10 @@ build:gcc_remote --@rules_rust//rust/settings:extra_rustc_flag=-Clink-arg=-lc
 build:clang_remote --platforms=//tools/cpp/toolchains:x86_64_linux_platform
 build:clang_remote --extra_toolchains=@remote_llvm_clang//:all
 build:clang_remote --cxxopt=-Wall
+
+# These compilers link against the glibc of the host.
+build:gcc_remote --//tools/glibc:limit=
+build:clang_remote --//tools/glibc:limit=
 # --- END feature:vendor_toolchains lang:cpp ---
 
 # --- BEGIN lang:python ---

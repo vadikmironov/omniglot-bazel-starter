@@ -130,6 +130,7 @@ For a different CPU, declare one more instance with the archive for that CPU.
 
 These compilers link against the glibc of the host. For programs that must run on an older
 glibc, use the default toolchain on Linux or `--config=gcc_hermetic`: both target glibc 2.28.
+The check of `//tools/glibc` is off for the compilers here.
 
 ## Auto-discovery
 
