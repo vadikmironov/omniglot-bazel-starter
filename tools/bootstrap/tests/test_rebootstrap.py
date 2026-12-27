@@ -25,6 +25,7 @@ from bootstrap.manifest import (
     BootstrapManifest,
     compute_prune_set,
     file_fingerprint,
+    mark_executables,
     load_manifest,
     orphan_status,
     read_bootstrap_inventory,
@@ -1160,6 +1161,17 @@ class TestBootstrapMarker(_ScaffoldHarness):
         (target / BOOTSTRAP_MARKER_FILE).write_text("this is not valid toml = = =")
         self.assertIsNone(read_bootstrap_marker(target, self.manifest))
 
+    def test_fingerprint_ignores_the_line_ends_of_text(self) -> None:
+        target = self._fresh_target()
+        target.mkdir(exist_ok=True)
+
+        def fingerprint(content: bytes) -> str | None:
+            (target / "file").write_bytes(content)
+            return file_fingerprint(target / "file")
+
+        self.assertEqual(fingerprint(b"a\r\nb\r\n"), fingerprint(b"a\nb\n"))
+        self.assertNotEqual(fingerprint(b"\0a\r\n"), fingerprint(b"\0a\n"))
+
     def test_inventory_round_trips(self) -> None:
         """Files, a symlink and a path that needs quoting all come back; a
         listed path that is not on disk is left out."""
@@ -1501,6 +1513,32 @@ class TestGitRepository(_ScaffoldHarness):
         self._scaffold_into(repo, {"python"})
         self.assertEqual(self._git(repo, "rev-parse", "HEAD"), head)
         self.assertEqual(self._git(repo, "symbolic-ref", "--short", "HEAD"), "trunk")
+
+    def _repo_with(self, *names: str, file_mode: str) -> Path:
+        repo = self._fresh_target()
+        self._git(repo, "init", "-q")
+        self._git(repo, "config", "core.fileMode", file_mode)
+        for name in names:
+            (repo / name).write_bytes(b"content\n")
+        return repo
+
+    def test_scripts_are_executable_where_git_cannot_see_it(self) -> None:
+        starter = self._repo_with("run.sh", "data.txt", file_mode="false")
+        self._git(starter, "update-index", "--add", "data.txt", "--chmod=+x", "run.sh")
+
+        target = self._repo_with("run.sh", "data.txt", file_mode="false")
+        mark_executables(starter, target, ["run.sh", "data.txt", "not_there.sh"])
+        self.assertEqual(self._git(target, "ls-files", "--stage")[:6], "100755")
+        self.assertEqual(self._git(target, "ls-files"), "run.sh")
+
+        # A script that has the mark stays as the user has it in the index.
+        (target / "run.sh").write_bytes(b"a change that is not staged\n")
+        mark_executables(starter, target, ["run.sh"])
+        self.assertEqual(self._git(target, "show", ":run.sh"), "content")
+
+        sees_it = self._repo_with("run.sh", file_mode="true")
+        mark_executables(starter, sees_it, ["run.sh"])
+        self.assertEqual(self._git(sees_it, "ls-files"), "")
 
 
 class TestFeatureRemovers(_ScaffoldHarness):

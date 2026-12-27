@@ -614,6 +614,11 @@ class TestScaffolder(unittest.TestCase):
         self._assert_modules_dir(target)
         self._assert_git_init(target)
 
+    def test_written_files_have_the_line_ends_of_unix(self) -> None:
+        target = self._scaffold({"cpp", "python"}, features={"lint"})
+        for rel in ("MODULE.bazel", ".bazelrc", "README.md", BOOTSTRAP_MARKER_FILE):
+            self.assertNotIn(b"\r\n", (target / rel).read_bytes(), rel)
+
     def test_module_dir_override(self) -> None:
         """A non-default *module_dir* renames the placeholder and rewrites
         the path_patterns convention in the bootstrapped .publish.toml."""
