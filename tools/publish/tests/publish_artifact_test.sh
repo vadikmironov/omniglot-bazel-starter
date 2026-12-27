@@ -507,7 +507,10 @@ if [[ "$2" == view ]]; then
     exit
 fi
 [[ -f "$4" ]] || exit 1
-echo "$2 $3 $(basename "$4") ${*:5}" >> "${GH_CALLS}"
+call="$2 $3 $(basename "$4")"
+shift 4
+# Not ${*:5}: for an empty argument, the Bash of macOS puts a control character there.
+echo "${call} $*" >> "${GH_CALLS}"
 GHEOF
 printf '#!/usr/bin/env bash\necho abc123\n' > "${MOCK_BIN_GH}/git"
 chmod +x "${MOCK_BIN_GH}/gh" "${MOCK_BIN_GH}/git"
