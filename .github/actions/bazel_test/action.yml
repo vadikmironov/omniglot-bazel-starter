@@ -5,20 +5,12 @@ inputs:
     description: 'Bazel target pattern to test'
     required: false
     default: '//...'
-  bazel_startup_opts:
-    description: 'Bazel startup options (e.g., --output_base for Windows)'
-    required: false
-    default: ''
   buildbuddy_api_key:
     description: 'BuildBuddy API key for remote cache (omit to build without cache)'
     required: false
     default: ''
   bazel_config:
     description: 'Extra --config to apply (e.g. gcc_hermetic). Empty = default toolchain (hermetic Clang).'
-    required: false
-    default: ''
-  exclude_tags:
-    description: 'Extra tags to exclude, comma-separated without the leading dash (e.g. profiling-cpu,profiling-mem). Appended to the -lint exclusion below.'
     required: false
     default: ''
   compilation_mode:
@@ -41,9 +33,7 @@ runs:
       env:
         BUILDBUDDY_API_KEY: ${{ inputs.buildbuddy_api_key }}
         BAZEL_CACHE_CONFIG: ci
-        BAZEL_STARTUP_OPTS: ${{ inputs.bazel_startup_opts }}
         BAZEL_CONFIG: ${{ inputs.bazel_config }}
-        EXCLUDE_TAGS: ${{ inputs.exclude_tags }}
         COMPILATION_MODE: ${{ inputs.compilation_mode }}
       run: |
         EXTRA_CONFIG=""
@@ -56,9 +46,9 @@ runs:
           echo "Compilation mode: $COMPILATION_MODE"
         fi
         TAGS="-lint"
-        if [ -n "$EXCLUDE_TAGS" ]; then
-          TAGS="$TAGS,-${EXCLUDE_TAGS//,/,-}"
-          echo "Tag filters: $TAGS"
+        # gperftools has no Windows build, and memray has no Windows wheels.
+        if [ "$RUNNER_OS" = Windows ]; then
+          TAGS="$TAGS,-profiling-cpu,-profiling-mem"
         fi
         # bazel.sh adds the remote cache when a key is present and retries
         # without it when the cache, not the build, is what failed.

@@ -24,7 +24,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
+    - uses: ./.github/actions/setup_bazel
     - name: Run integration tests
       # The suite is tagged manual, which a `...` wildcard drops before any tag
       # filter is applied, so it must be named explicitly.
@@ -68,7 +68,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
+    - uses: ./.github/actions/setup_bazel
     - uses: ./.github/actions/bazel_test
       with:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
@@ -137,7 +137,7 @@ jobs:
     # command left in the remote cache only. The disk cache serves all alike.
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
+    - uses: ./.github/actions/setup_bazel
     - name: Run every profiling workload
       run: bash .github/scripts/bazel.sh run //tools/profile -- --all
 

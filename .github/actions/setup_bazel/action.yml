@@ -1,10 +1,5 @@
-name: 'Setup Linux for Bazel'
-description: 'Common Linux setup steps for Bazel builds'
-inputs:
-  bazel_startup_opts:
-    description: 'Bazel startup options'
-    required: false
-    default: ''
+name: 'Set up Bazel'
+description: 'Bazel with its caches, and what the runner of each system needs'
 runs:
   using: "composite"
   steps:
@@ -12,6 +7,7 @@ runs:
     # so little that a cold fetch fills the disk. Clean up only on those, and
     # before the caches restore: the cleanup takes 30 to 130 s.
     - name: Free disk space if low
+      if: runner.os == 'Linux'
       shell: bash
       run: |
         df -h /
@@ -40,6 +36,24 @@ runs:
         disk-cache: ${{ hashFiles('.bazelversion', 'MODULE.bazel') }}
         # Enable repository cache (avoids re-downloading Maven/LLVM every run)
         repository-cache: true
+    # Not on Intel: Homebrew has no bash package for it, and builds it from source
+    # (9 minutes). The tests pass with the bash 3.2 of macOS.
+    - name: Install bash 4+ via Homebrew
+      if: runner.os == 'macOS' && runner.arch == 'ARM64'
+      shell: bash
+      run: brew install bash
+    # Bazel takes the highest-numbered toolset installed, not the install
+    # default, and this image carries three VC versions. Printing the selection
+    # to make it easier to explain issues due to toolset changes when new runner
+    # image appears (see the /std note in .bazelrc).
+    - name: Print MSVC toolset
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+        Write-Host "VS install: $vs"
+        Write-Host "install default: $(Get-Content "$vs\VC\Auxiliary\Build\Microsoft.VCToolsVersion.default.txt")"
+        Get-ChildItem "$vs\VC\Tools\MSVC" -Name | ForEach-Object { Write-Host "  installed: $_" }
     - name: Print debug info
       shell: bash
       run: |
@@ -47,6 +61,6 @@ runs:
         echo "Path: $(which bash)"
         echo "Version: $BASH_VERSION"
         echo "=== Bazel version ==="
-        bazel ${{ inputs.bazel_startup_opts }} version
+        bazel version
         echo "=== Bazel info ==="
-        bazel ${{ inputs.bazel_startup_opts }} info
+        bazel info
