@@ -487,4 +487,77 @@ assert_contains "${output}" ".netrc" "curl-err: error mentions .netrc"
 assert_not_contains "${output}" "retrying" "curl-err: no retry on config error"
 assert_contains "${output}" "Hint" "curl-err: shows actionable hint"
 
+# =========================================================================
+# GitHub Releases
+# =========================================================================
+echo ""
+echo "--- GitHub Releases ---"
+
+# Mock gh that answers `release view` with GH_RELEASE and records the other commands.
+MOCK_BIN_GH="${TMPDIR_TEST}/mock_bin_gh"
+GH_CALLS="${TMPDIR_TEST}/gh_calls"
+GH_OUTPUT="${TMPDIR_TEST}/gh_output"
+mkdir -p "${MOCK_BIN_GH}"
+
+cat > "${MOCK_BIN_GH}/gh" << 'GHEOF'
+#!/usr/bin/env bash
+if [[ "$2" == view ]]; then
+    echo "${GH_RELEASE}"
+    [[ "${GH_RELEASE}" == true* || "${GH_RELEASE}" == false* ]]
+    exit
+fi
+[[ -f "$4" ]] || exit 1
+call="$2 $3 $(basename "$4")"
+shift 4
+# Not ${*:5}: for an empty argument, the Bash of macOS puts a control character there.
+echo "${call} $*" >> "${GH_CALLS}"
+GHEOF
+printf '#!/usr/bin/env bash\necho abc123\n' > "${MOCK_BIN_GH}/git"
+chmod +x "${MOCK_BIN_GH}/gh" "${MOCK_BIN_GH}/git"
+
+# Args: answer of `gh release view`, extra variable, arguments of publish_artifact.sh
+run_publish_gh() {
+    rm -f "${GH_CALLS}"
+    touch "${GH_CALLS}"
+    set +e
+    env PATH="${MOCK_BIN_GH}:${PATH}" GH_CALLS="${GH_CALLS}" GH_RELEASE="$1" \
+        PUBLISH_PLATFORM=github PUBLISH_URL=https://github.invalid/owner/repo PUBLISH_VERSION=1.2.3 ${2:+"$2"} \
+        bash "${PUBLISH_SCRIPT}" "${@:3}" > "${GH_OUTPUT}" 2>&1
+    LAST_EXIT_CODE=$?
+    set -e
+}
+
+APP=(maven releases "${DUMMY_FILE}" com.test my-app linux-x86_64 zip)
+REPO="--repo https://github.invalid/owner/repo"
+
+run_publish_gh "release not found" "" "${APP[@]}"
+assert_equals "create v1.2.3 my-app-1.2.3-linux-x86_64.zip ${REPO} --draft --target abc123 --title v1.2.3 --notes " \
+    "$(cat "${GH_CALLS}")" "first file makes the draft"
+
+run_publish_gh "true abc123" "PUBLISH_TAG=apps/v1.2.3" "${APP[@]}"
+assert_equals "upload apps/v1.2.3 my-app-1.2.3-linux-x86_64.zip ${REPO} --clobber" \
+    "$(cat "${GH_CALLS}")" "next file goes into the draft of the tag"
+
+run_publish_gh "true abc123" "" pypi pypi-local "${DUMMY_WHEEL}" '' test_pkg '' whl
+assert_equals "upload v1.2.3 test_pkg-1.2.3-py3-none-any.whl ${REPO} --clobber" \
+    "$(cat "${GH_CALLS}")" "wheel has the version in its name"
+
+assert_no_upload() {
+    assert_equals "1" "${LAST_EXIT_CODE}" "$1 fails"
+    assert_equals "" "$(cat "${GH_CALLS}")" "$1 changes nothing"
+}
+
+run_publish_gh "false abc123" "" "${APP[@]}"
+assert_no_upload "published release"
+
+run_publish_gh "true def456" "" "${APP[@]}"
+assert_no_upload "draft for another commit"
+
+run_publish_gh "HTTP 502" "" "${APP[@]}"
+assert_no_upload "error of GitHub"
+assert_contains "$(cat "${GH_OUTPUT}")" "ERROR: HTTP 502" "error of GitHub is shown"
+
+run_publish_gh "release not found" "PUBLISH_MODE=dev" "${APP[@]}"
+assert_no_upload "dev version"
+
 test_summary

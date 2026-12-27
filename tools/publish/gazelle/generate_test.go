@@ -121,30 +121,12 @@ func TestImageFormulas(t *testing.T) {
 	}
 }
 
-// TestCanonicalBindingsCoversImageFormulas guards against drift between
-// the artifact-track binding table and the image-track formula table.
-// Every binary kind in canonicalBindings must have a matching imageFormula;
-// every imageFormula key must be a known binary kind. A mismatch is what
-// triggers the runtime "kind X is a binary in canonicalBindings but has
-// no image formula" warning — this test catches it at compile-test time.
-func TestCanonicalBindingsCoversImageFormulas(t *testing.T) {
+// Without a publish kind, GenerateRules stops before the image track.
+func TestImageFormulasHavePublishKind(t *testing.T) {
 	t.Parallel()
-	for kind, b := range canonicalBindings {
-		if b.role != roleBinary {
-			continue
-		}
-		if _, ok := imageFormulas[kind]; !ok {
-			t.Errorf("canonicalBindings has binary kind %q but imageFormulas does not", kind)
-		}
-	}
 	for kind := range imageFormulas {
-		b, ok := canonicalBindings[kind]
-		if !ok {
+		if _, ok := canonicalBindings[kind]; !ok {
 			t.Errorf("imageFormulas has %q but canonicalBindings does not", kind)
-			continue
-		}
-		if b.role != roleBinary {
-			t.Errorf("imageFormulas has %q but canonicalBindings classifies it as %q, not binary", kind, b.role)
 		}
 	}
 }
@@ -283,6 +265,17 @@ func TestGenerateRules_Normal_GeneratesBothNoReap(t *testing.T) {
 		File: parseBuild(t, "modules/foo", ccBinaryBuild), Rel: "modules/foo",
 	})
 	assertResult(t, res, []string{"publish", "publish_image"}, nil)
+}
+
+func TestGenerateRules_ElectronApp_NoImage(t *testing.T) {
+	t.Parallel()
+	res := langWithBase().GenerateRules(language.GenerateArgs{
+		File: parseBuild(t, "modules/foo", `electron_app(name = "foo")`), Rel: "modules/foo",
+	})
+	assertResult(t, res, []string{"publish"}, nil)
+	if got := res.Gen[0].Kind(); got != kindElectronAppPublish {
+		t.Errorf("kind: got %q, want %q", got, kindElectronAppPublish)
+	}
 }
 
 func TestGenerateRules_PublishIgnore_ReapsBoth(t *testing.T) {

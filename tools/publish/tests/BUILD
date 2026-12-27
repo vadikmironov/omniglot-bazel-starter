@@ -3,6 +3,7 @@ load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
 load("@rules_python//python:packaging.bzl", "py_wheel")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("//tools/publish/lang:electron_publish_defs.bzl", "electron_app_publish")
 load("//tools/publish/lang:generic_publish_defs.bzl", "binary_bundle_publish", "library_archive_publish")
 
 # --- BEGIN feature:publish_images ---
@@ -103,6 +104,18 @@ python_binary_publish(
     binary_target = ":fake_python_app",
 )
 
+genrule(
+    name = "fake_electron_app_package",
+    outs = ["fake_electron_app_package.zip"],
+    cmd = "touch $@",
+)
+
+electron_app_publish(
+    name = "test_electron_app_publish",
+    artifact_id = "test-electron-app",
+    binary_target = ":fake_electron_app",
+)
+
 build_test(
     name = "publish_macros_build_test",
     targets = [
@@ -196,6 +209,7 @@ sh_test(
         "testlib.sh",
         ":test_binary_bundle_publish",
         ":test_binary_bundle_publish_no_classifier",
+        ":test_electron_app_publish",
         ":test_java_binary_publish",
         ":test_java_publish",
         ":test_library_archive_publish",

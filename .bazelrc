@@ -84,7 +84,7 @@ common:windows --credential_helper_timeout=60s
 # Publish configuration — set registry URL and platform for artifact uploads.
 # Override per-developer in user.bazelrc (gitignored).
 # build:publish --//tools/publish:url=https://registry.invalid/artifactory
-# build:publish --//tools/publish:platform=artifactory  # or: nexus, gitea
+# build:publish --//tools/publish:platform=artifactory  # or: nexus, gitea, github
 # build:publish --//tools/publish:owner=myorg
 # build:publish --//tools/publish:maven_release_repo=libs-release-local
 # build:publish --//tools/publish:maven_snapshot_repo=libs-snapshot-local

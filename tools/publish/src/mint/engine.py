@@ -202,6 +202,7 @@ def _execute_dev(plan: PublishPlan, include: str, cwd: Path | None = None) -> No
                 module=module,
                 version=group.formatted_version,
                 mode=plan.mode,
+                tag=group.tag,
                 cwd=cwd,
                 include=include,
             )
@@ -236,6 +237,7 @@ def _execute_release(plan: PublishPlan, include: str, cwd: Path | None = None) -
                         module=module,
                         version=group.formatted_version,
                         mode=plan.mode,
+                        tag=group.tag,
                         cwd=workspace,
                         include=include,
                     )
@@ -250,6 +252,7 @@ def _run_module_targets(
     module: str,
     version: str,
     mode: str,
+    tag: str | None,
     cwd: Path | None,
     include: str,
 ) -> None:
@@ -264,12 +267,12 @@ def _run_module_targets(
     and opted-out packages naturally fall through here).
     """
     if include in (INCLUDE_ARTIFACTS, INCLUDE_ALL):
-        _run_publish(label_to_publish_target(module), version, mode, cwd=cwd)
+        _run_publish(label_to_publish_target(module), version, mode, tag, cwd=cwd)
     if include not in (INCLUDE_IMAGES, INCLUDE_ALL):
         return
     image_target = label_to_image_publish_target(module)
     if _bazel_target_exists(image_target, cwd=cwd):
-        _run_publish(image_target, version, mode, cwd=cwd)
+        _run_publish(image_target, version, mode, tag, cwd=cwd)
 
 
 def _validate_include(include: str) -> None:
@@ -305,11 +308,13 @@ def _bazel_target_exists(target: str, cwd: Path | None = None) -> bool:
     return result.returncode == 0 and bool(result.stdout.strip())
 
 
-def _run_publish(target: str, version: str, mode: str, cwd: Path | None = None) -> None:
+def _run_publish(target: str, version: str, mode: str, tag: str | None, cwd: Path | None = None) -> None:
     """Run a single publish target via bazel."""
     env = os.environ.copy()
     env["PUBLISH_VERSION"] = version
     env["PUBLISH_MODE"] = mode
+    if tag:
+        env["PUBLISH_TAG"] = tag
 
     cmd = ["bazel", "run", "--config=publish", "--stamp", f"--embed_label={version}", target]
     print(f"  Running: PUBLISH_VERSION={version} PUBLISH_MODE={mode} {' '.join(cmd)}")

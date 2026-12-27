@@ -1,4 +1,4 @@
-"""Core publish infrastructure for uploading artifacts to Artifactory/Gitea/Nexus.
+"""Core publish infrastructure for uploading artifacts to Artifactory/Gitea/Nexus/GitHub.
 
 Provides:
   - artifactory_upload:   Low-level wrapper — generates a publish script for any artifact
@@ -129,6 +129,9 @@ def _wrapper_script_content(
         "fi",
         "",
         "# Resolve repo name: explicit > mode env/flag > generic fallback > fail",
+        "if [[ \"${PUBLISH_PLATFORM}\" == \"github\" ]]; then",
+        "    PUBLISH_GENERIC_REPO='releases' # GitHub does not use the name.",
+        "fi",
     ] + _repo_name_lines(mode, repo_name) + [
         "",
         "exec \"${RUNFILES}/_main/tools/publish/publish_artifact.sh\" \\",

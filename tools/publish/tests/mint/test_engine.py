@@ -323,17 +323,18 @@ class TestExecutePlan(unittest.TestCase):
         with redirect_stdout(buf):
             execute_plan(plan, include=INCLUDE_ALL, cwd=Path(tempfile.gettempdir()))
         self.assertEqual(mock_run.call_count, 2)
-        mock_run.assert_any_call("//modules/a:publish", "1.0.0.dev1+abc", "dev", cwd=Path(tempfile.gettempdir()))
-        mock_run.assert_any_call("//modules/b:publish", "1.0.0.dev1+abc", "dev", cwd=Path(tempfile.gettempdir()))
+        mock_run.assert_any_call("//modules/a:publish", "1.0.0.dev1+abc", "dev", None, cwd=Path(tempfile.gettempdir()))
+        mock_run.assert_any_call("//modules/b:publish", "1.0.0.dev1+abc", "dev", None, cwd=Path(tempfile.gettempdir()))
 
     def test_build_gets_the_version(self):
         with patch("mint.engine.subprocess.run") as mock_run, redirect_stdout(io.StringIO()):
-            _run_publish("//modules/a:publish", "1.2.3", "release")
+            _run_publish("//modules/a:publish", "1.2.3", "release", "v1.2.3")
         self.assertEqual(
             mock_run.call_args.args[0],
             ["bazel", "run", "--config=publish", "--stamp", "--embed_label=1.2.3", "//modules/a:publish"],
         )
         self.assertEqual(mock_run.call_args.kwargs["env"]["PUBLISH_VERSION"], "1.2.3")
+        self.assertEqual(mock_run.call_args.kwargs["env"]["PUBLISH_TAG"], "v1.2.3")
 
     @patch("mint.engine._bazel_target_exists", return_value=True)
     @patch("mint.engine._run_publish")
@@ -380,7 +381,7 @@ class TestExecutePlan(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             execute_plan(plan, include=INCLUDE_ALL)
         self.assertEqual(mock_run.call_count, 1)
-        mock_run.assert_called_with("//modules/java_lib:publish", "1.0.0", "dev", cwd=None)
+        mock_run.assert_called_with("//modules/java_lib:publish", "1.0.0", "dev", None, cwd=None)
 
     @patch("mint.engine._bazel_target_exists", return_value=True)
     @patch("mint.engine._run_publish")
@@ -401,7 +402,7 @@ class TestExecutePlan(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             execute_plan(plan, include=INCLUDE_ARTIFACTS)
         self.assertEqual(mock_run.call_count, 1)
-        mock_run.assert_called_with("//modules/java_app:publish", "1.0.0", "dev", cwd=None)
+        mock_run.assert_called_with("//modules/java_app:publish", "1.0.0", "dev", None, cwd=None)
 
     @patch("mint.engine._bazel_target_exists", return_value=True)
     @patch("mint.engine._run_publish")
@@ -422,7 +423,7 @@ class TestExecutePlan(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             execute_plan(plan, include=INCLUDE_IMAGES)
         self.assertEqual(mock_run.call_count, 1)
-        mock_run.assert_called_with("//modules/java_app:publish_image", "1.0.0", "dev", cwd=None)
+        mock_run.assert_called_with("//modules/java_app:publish_image", "1.0.0", "dev", None, cwd=None)
 
 
 # ── execute_plan: release mode ───────────────────────────────────────
@@ -467,7 +468,8 @@ class TestExecuteRelease(unittest.TestCase):
         )
         runs = []
 
-        def record(target: str, _version: str, _mode: str, cwd: Path) -> None:
+        def record(target: str, _version: str, _mode: str, tag: str | None, cwd: Path) -> None:
+            self.assertEqual(tag, "v1.0.0")
             runs.append((target, (cwd / "MODULE.bazel").read_text()))
 
         with (

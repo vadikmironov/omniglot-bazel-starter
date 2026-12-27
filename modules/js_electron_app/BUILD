@@ -1,10 +1,7 @@
-load("//tools/lint:linters.bzl", "eslint_test")
-
-# The publish feature has no rule for a JavaScript package.
-# gazelle:publish_ignore
-
 load("//tools/electron:defs.bzl", "electron_app")
 load("//tools/js:defs.bzl", "js_bundle", "ts_check")
+load("//tools/lint:linters.bzl", "eslint_test")
+load("//tools/publish/lang:electron_publish_defs.bzl", "electron_app_publish")
 
 # Without the exclusions, ts_check gets each tsconfig.json two times: from its
 # `srcs` and from its `tsconfig` attribute.
@@ -84,4 +81,10 @@ eslint_test(
     size = "small",
     srcs = [":page_types"],
     tags = ["lint"],
+)
+
+electron_app_publish(
+    name = "publish",
+    artifact_id = "js-electron-app",
+    binary_target = ":js_electron_app",
 )

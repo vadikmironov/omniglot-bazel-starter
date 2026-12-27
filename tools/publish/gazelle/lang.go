@@ -9,7 +9,8 @@
 //
 //   - Every canonical rule maps to a publish macro (binary_bundle_publish,
 //     library_archive_publish, python_publish, python_binary_publish,
-//     java_publish, java_binary_publish) and is emitted as :publish.
+//     java_publish, java_binary_publish, electron_app_publish) and is
+//     emitted as :publish.
 //   - Binary canonicals (cc_binary, go_binary, java_binary, py_binary,
 //     rust_binary) additionally emit :publish_image (image_publish) when
 //     [image_bases] in .publish.toml configures a base for that kind. This
