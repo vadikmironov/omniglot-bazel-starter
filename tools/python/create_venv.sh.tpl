@@ -23,8 +23,13 @@ if [[ "{{copy_interpreter}}" == "true" ]]; then
     root="${bin%/bin}"
     base="${venv}/base"
     rm -rf "${base}"
-    # Not cp: the cp of Git Bash cannot copy the link python -> python.exe.
-    "${python}" -I -c 'import os, shutil, sys; shutil.copytree(*sys.argv[1:], symlinks=os.name != "nt")' "${root}" "${base}"
+    # Not cp: the cp of Git Bash cannot copy the link python -> python.exe. Each
+    # __pycache__ is a link to a folder that possibly does not exist.
+    "${python}" -I -c '
+import os, shutil, sys
+ignore = shutil.ignore_patterns("__pycache__")
+shutil.copytree(*sys.argv[1:], symlinks=os.name != "nt", ignore=ignore)
+' "${root}" "${base}"
     rm -f "${base}/BUILD.bazel" "${base}/REPO.bazel"
     "${uv}" venv \
         --quiet \
