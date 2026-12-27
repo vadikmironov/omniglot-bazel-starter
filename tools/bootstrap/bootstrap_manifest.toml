@@ -131,6 +131,12 @@ split_from = "publish"
 # targets in tools/publish and its settings in .publish.toml have
 # feature:publish_images markers.
 
+[features.publish_github]
+label = "Release workflow for GitHub (one draft release with the files of each system)"
+requires_features = ["publish"]
+# Composite for its user-managed region: the systems of the repo.
+composite_files = [".github/workflows/release.yml"]
+
 [features.lint]
 label = "Linting & static analysis (lint_test aspects, tool deps, gazelle autogen)"
 requires = ["go"]

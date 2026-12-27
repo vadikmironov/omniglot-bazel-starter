@@ -1,13 +1,15 @@
 """Publish orchestration engine for mint.
 
 Builds a versioned publish plan from config + git state,
-then executes it (dev from working tree, release from worktree with tagging).
+then executes it: a release of a branch from a worktree with tagging,
+the rest from the current checkout.
 """
 
 from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -79,6 +81,8 @@ def build_plan(
     takes both from the remote branch, not from the current checkout.
     """
     modules = resolve_scope(config, scope)
+    if scope is None:
+        modules += [m for m in _find_publish_modules(cwd) if m not in modules]
     if not modules:
         return PublishPlan(mode=mode, branch=branch, groups=[])
 
@@ -130,8 +134,8 @@ def execute_plan(
 ) -> None:
     """Execute a publish plan.
 
-    Dev mode builds from the working tree. Release mode creates a worktree,
-    tags locally, builds, then pushes tags only on full success.
+    A release of a branch creates a worktree, tags locally, builds, then pushes
+    tags only on full success. All else builds from the current checkout.
 
     include is one of INCLUDE_ARTIFACTS / INCLUDE_IMAGES / INCLUDE_ALL
     and selects which target track(s) to invoke. Required (no default)
@@ -147,10 +151,10 @@ def execute_plan(
     if dry_run:
         return
 
-    if plan.mode == "dev":
-        _execute_dev(plan, include=include, cwd=cwd)
+    if plan.mode == "release" and plan.branch:
+        _execute_release(plan, plan.branch, include=include, cwd=cwd)
     else:
-        _execute_release(plan, include=include, cwd=cwd)
+        _execute_checkout(plan, include=include, cwd=cwd)
 
 
 def print_plan(
@@ -194,8 +198,8 @@ def print_plan(
     print()
 
 
-def _execute_dev(plan: PublishPlan, include: str, cwd: Path | None = None) -> None:
-    """Execute dev mode: build and publish from working tree."""
+def _execute_checkout(plan: PublishPlan, include: str, cwd: Path | None = None) -> None:
+    """Build and publish from the current checkout, without git tags."""
     for group in plan.groups:
         for module in group.modules:
             _run_module_targets(
@@ -208,22 +212,19 @@ def _execute_dev(plan: PublishPlan, include: str, cwd: Path | None = None) -> No
             )
 
 
-def _execute_release(plan: PublishPlan, include: str, cwd: Path | None = None) -> None:
-    """Execute release mode: tag, build in worktree, push tags on success."""
-    if plan.branch is None:
-        raise ValueError("Release mode requires --branch")
-
-    validate_branch_exists(plan.branch, cwd=cwd)
+def _execute_release(plan: PublishPlan, branch: str, include: str, cwd: Path | None = None) -> None:
+    """Release a branch: tag, build in worktree, push tags on success."""
+    validate_branch_exists(branch, cwd=cwd)
 
     all_tags = [g.tag for g in plan.groups if g.tag]
 
-    with secure_worktree(plan.branch, cwd=cwd) as worktree:
+    with secure_worktree(branch, cwd=cwd) as worktree:
         # The Bazel workspace can be a subdirectory of the git repository.
         subdir = get_workspace_subdir(cwd=cwd)
         workspace = worktree / subdir
         if not (workspace / "MODULE.bazel").is_file():
             raise ValueError(
-                f"'{subdir}MODULE.bazel' not found on branch '{plan.branch}' of remote 'origin'. "
+                f"'{subdir}MODULE.bazel' not found on branch '{branch}' of remote 'origin'. "
                 "Ensure the workspace has been pushed to this branch and fetched."
             )
 
@@ -289,6 +290,18 @@ def _validate_include(include: str) -> None:
         )
 
 
+def _find_publish_modules(cwd: Path | None = None) -> list[str]:
+    """Return each package with a :publish target, as a module label."""
+    result = subprocess.run(
+        ["bazel", "query", 'attr(name, "^publish$", //...)', "--output=package"],
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    return [f"//{package}" for package in result.stdout.splitlines()]
+
+
 def _bazel_target_exists(target: str, cwd: Path | None = None) -> bool:
     """Return True iff bazel query resolves the target to a rule.
 
@@ -308,15 +321,45 @@ def _bazel_target_exists(target: str, cwd: Path | None = None) -> bool:
     return result.returncode == 0 and bool(result.stdout.strip())
 
 
+def _is_incompatible(target: str, flags: list[str], cwd: Path | None = None) -> bool:
+    """Return True if this system cannot build the target (target_compatible_with)."""
+    result = subprocess.run(
+        [
+            "bazel",
+            "cquery",
+            *flags,
+            "--output=starlark",
+            "--starlark:expr='IncompatiblePlatformProvider' in providers(target)",
+            target,
+        ],
+        cwd=cwd,
+        stdout=subprocess.PIPE,
+        text=True,
+        check=True,
+    )
+    return result.stdout.strip() == "True"
+
+
 def _run_publish(target: str, version: str, mode: str, tag: str | None, cwd: Path | None = None) -> None:
-    """Run a single publish target via bazel."""
+    """Run a single publish target via bazel, if this system can build it."""
+    flags = ["--config=publish", "--stamp", f"--embed_label={version}"]
+    if _is_incompatible(target, flags, cwd=cwd):
+        print(f"  Skipped, because this system cannot build it: {target}")
+        return
+
+    if sys.platform == "win32":
+        # After a build with a Python program, Bazel keeps volatile-status.txt open until
+        # a garbage collection, and the next build cannot delete it. This command runs one.
+        # rules_python 2.6 does not need it.
+        subprocess.run(["bazel", "info", "used-heap-size-after-gc"], check=True, cwd=cwd, stdout=subprocess.DEVNULL)
+
     env = os.environ.copy()
     env["PUBLISH_VERSION"] = version
     env["PUBLISH_MODE"] = mode
     if tag:
         env["PUBLISH_TAG"] = tag
 
-    cmd = ["bazel", "run", "--config=publish", "--stamp", f"--embed_label={version}", target]
+    cmd = ["bazel", "run", *flags, target]
     print(f"  Running: PUBLISH_VERSION={version} PUBLISH_MODE={mode} {' '.join(cmd)}")
 
     subprocess.run(cmd, check=True, cwd=cwd, env=env)

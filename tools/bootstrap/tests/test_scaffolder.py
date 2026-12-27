@@ -685,6 +685,15 @@ class TestScaffolder(unittest.TestCase):
                 ):
                     self.assertEqual(text in (target / rel).read_text(), images, f"{rel}: {text}")
 
+    def test_publish_github_feature(self) -> None:
+        """Only publish_github brings the release workflow, and with it all of publish."""
+        for features in ({"publish"}, {"publish_github"}):
+            with self.subTest(features=features):
+                target = self._scaffold({"python", "go"}, features=features)
+                self._assert_publish_present(target)
+                workflow = target / ".github/workflows/release.yml"
+                self.assertEqual(workflow.exists(), "publish_github" in features)
+
     def test_lint_feature_with_go(self) -> None:
         """Lint feature selected with Go: gazelle subdir + lint_gen rule ship."""
         target = self._scaffold({"go"}, features={"lint"})

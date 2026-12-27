@@ -1,0 +1,73 @@
+name: Release
+
+# Puts the files of each system into one draft release for each version tag.
+# Look at the draft on GitHub, and publish it. GitHub makes the git tag then.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example 1.2.3 (empty = the next version)
+      scope:
+        description: Component set, or module such as //modules/my_app (empty = everything)
+      # --- BEGIN user-managed ---
+      runners:
+        description: One runner for each system
+        default: '["ubuntu-latest", "ubuntu-24.04-arm", "macos-latest", "macos-15-intel", "windows-latest"]'
+      # --- END user-managed ---
+
+concurrency: release
+
+permissions:
+  contents: read
+
+jobs:
+  # One job sets the versions. The jobs of the systems get them, and thus a new
+  # tag or a new day during the run changes nothing.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.mint.outputs.plan }}
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - uses: bazel-contrib/setup-bazel@0.19.2
+    - id: mint
+      env:
+        VERSION: ${{ inputs.version }}
+        SCOPE: ${{ inputs.scope }}
+      run: |
+        bazel run //tools/publish:mint -- --mode release --include-pub-targets artifacts \
+          ${VERSION:+--version "$VERSION"} ${SCOPE:+--scope "$SCOPE"} --write-plan "$RUNNER_TEMP/plan.json"
+        echo "plan=$(cat "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: plan
+    name: Publish (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: write
+    strategy:
+      # Two uploads at the same time can make two drafts, or fail for a file with
+      # the same name on each system, such as a JAR.
+      max-parallel: 1
+      matrix:
+        runner: ${{ fromJSON(inputs.runners) }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: bazel-contrib/setup-bazel@0.19.2
+      with:
+        bazelisk-cache: true
+        disk-cache: ${{ hashFiles('.bazelversion', 'MODULE.bazel') }}
+        repository-cache: true
+    - shell: bash
+      env:
+        PLAN: ${{ needs.plan.outputs.plan }}
+        PUBLISH_PLATFORM: github
+        PUBLISH_URL: ${{ github.server_url }}/${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        echo "$PLAN" > "$RUNNER_TEMP/plan.json"
+        bazel run //tools/publish:mint -- --mode release --include-pub-targets artifacts \
+          --read-plan "$RUNNER_TEMP/plan.json"
