@@ -56,11 +56,9 @@ jobs:
         runner: ${{ fromJSON(inputs.runners) }}
     steps:
     - uses: actions/checkout@v7
+    # No caches: a release builds everything from its sources, and the caches of
+    # the CI can fill the disk of a runner.
     - uses: bazel-contrib/setup-bazel@0.19.2
-      with:
-        bazelisk-cache: true
-        disk-cache: ${{ hashFiles('.bazelversion', 'MODULE.bazel') }}
-        repository-cache: true
     - shell: bash
       env:
         PLAN: ${{ needs.plan.outputs.plan }}
