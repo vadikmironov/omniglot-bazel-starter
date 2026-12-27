@@ -203,7 +203,7 @@ class TestExportedFilesShipped(unittest.TestCase):
             )
             package = Path(build).parent
             for name in _exported_filenames(content):
-                rel = name if package == Path(".") else f"{package}/{name}"
+                rel = name if package == Path(".") else f"{package.as_posix()}/{name}"
                 self.assertTrue(
                     is_shipped(rel),
                     f"{build} exports '{name}' but {rel} is not shipped — add it to the manifest",

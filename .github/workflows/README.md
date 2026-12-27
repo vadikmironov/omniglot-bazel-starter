@@ -21,18 +21,20 @@ PR `ci-full-matrix` to run tiers 0 to 2 on it.
 ## Platform scope
 
 One matrix job, `build` in `ci.yml`, covers all platforms and compilation modes.
-Linux and macOS build and test `//...`. Windows is scoped to `//modules/...`, the
-JavaScript tools (`//tools/electron/...`, `//tools/js/...`) and
-`//tools/publish/...`: the rest of `//tools/...` resolves clang-tidy, clang-format
-and llvm-symbolizer from `//tools/cpp/llvm`, which is not set up for Windows,
-so C++/Java lint and format are Linux/macOS only.
+All platforms build and test `//...`. A target that cannot run on a system says so
+in its own `BUILD` file with `target_compatible_with`, and Bazel skips it. On
+Windows, these are:
 
-Two further exclusions on Windows:
-
-- the profiling workloads, by tag — gperftools has no Windows build and memray
-  ships no Windows wheels
+- container images and the coverage report
+- `//tools/profile/criterion_pprof` — the profiler uses Unix signals
 - `//modules/go_app_with_cgo_dep` — cgo parses GCC-style compiler diagnostics, so
   rules_go does not accept `msvc-cl`
+
+One exclusion on Windows is by tag, in `bazel_test`: the profiling workloads.
+gperftools has no Windows build and memray ships no Windows wheels.
+
+`//tools/cpp/llvm` is not set up for Windows, so C++/Java lint and format are
+Linux/macOS only.
 
 The weekly remote-toolchain jobs are scoped per toolchain: the C++ ones cover the
 C++ modules, since the remote compilers link against the host glibc, while the

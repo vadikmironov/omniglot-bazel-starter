@@ -19,8 +19,7 @@ concurrency:
 # hermetic Clang and hermetic GCC toolchains on Linux and hermetic Clang on macOS,
 # plus the lint phase (clang-tidy under Clang and GCC, GCC -fanalyzer,
 # PMD/SpotBugs/ruff/mypy, and the gazelle/publish/mint drift gates). Windows
-# builds and tests //modules/..., the JavaScript tools and the publish tools with
-# the MSVC toolchain — see build.
+# builds and tests with the MSVC toolchain — see build.
 #
 # Tiers
 # -----
@@ -102,17 +101,13 @@ jobs:
           - platform: macos-x64
             name: macOS x64, hermetic Clang
             os: macos-15-intel
-          # Not //...: the rest of //tools/... resolves clang-tidy, clang-format
-          # and llvm-symbolizer from //tools/cpp/llvm, which has no Windows entry.
           - platform: windows-x64
             name: Windows x64
             os: windows-latest
-            targets: &windows_targets //modules/... //tools/electron/... //tools/js/... //tools/publish/...
           # The runner label is free for public repositories only.
           - platform: windows-arm64
             name: Windows ARM64
             os: windows-11-arm
-            targets: *windows_targets
 
     steps:
     - uses: actions/checkout@v7
@@ -122,7 +117,6 @@ jobs:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_config: ${{ matrix.bazel_config }}
         compilation_mode: ${{ matrix.mode }}
-        targets: ${{ matrix.targets || '//...' }}
 
   # The lint phase: formatting, the linter aspects (clang-tidy / clippy / PMD /
   # SpotBugs / ruff / mypy), GCC -fanalyzer static analysis, and the gazelle /

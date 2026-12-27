@@ -23,7 +23,12 @@ if [[ "{{copy_interpreter}}" == "true" ]]; then
     root="${bin%/bin}"
     base="${venv}/base"
     rm -rf "${base}"
-    cp -R "${root}" "${base}"
+    # Git Bash copies a link of Windows only as the file that it points to.
+    if [[ -f "${root}/python.exe" ]]; then
+        cp -RL "${root}" "${base}"
+    else
+        cp -R "${root}" "${base}"
+    fi
     rm -f "${base}/BUILD.bazel" "${base}/REPO.bazel"
     "${uv}" venv \
         --quiet \
@@ -33,4 +38,6 @@ if [[ "{{copy_interpreter}}" == "true" ]]; then
         "${venv}"
 fi
 
-echo "Created ${venv}; activate with: source {{destination_folder}}/bin/activate"
+scripts=bin
+[[ -d "${venv}/bin" ]] || scripts=Scripts
+echo "Created ${venv}; activate with: source {{destination_folder}}/${scripts}/activate"
