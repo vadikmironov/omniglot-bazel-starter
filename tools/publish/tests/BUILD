@@ -1,6 +1,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("@rules_python//python:packaging.bzl", "py_wheel")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//tools/publish/lang:generic_publish_defs.bzl", "binary_bundle_publish", "library_archive_publish")
 
@@ -169,14 +170,21 @@ sh_test(
     ],
 )
 
+py_wheel(
+    name = "fake_wheel",
+    distribution = "test_pkg",
+    version = "0.0.0",
+)
+
 sh_test(
     name = "publish_artifact_test",
     size = "small",
     srcs = ["publish_artifact_test.sh"],
     data = [
         "testlib.sh",
+        ":fake_wheel",
         "//tools/publish:publish_artifact.sh",
-        "//tools/publish:repackage_wheel.py",
+        "//tools/publish:repackage_wheel",
     ],
 )
 

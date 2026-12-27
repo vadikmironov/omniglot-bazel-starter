@@ -210,7 +210,7 @@ def artifactory_upload(
         "//tools/publish:publish_config",
     ]
     if mode == "pypi":
-        data_deps.append("//tools/publish:repackage_wheel.py")
+        data_deps.append("//tools/publish:repackage_wheel")
 
     sh_binary(
         name = name,
