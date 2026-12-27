@@ -654,7 +654,7 @@ def _render_deletion(path: Path, rel: str) -> str:
         listing = "\n".join(f"      {rel}/{f}" for f in files) or "      (empty)"
         return f"  Directory {rel}/ contains {len(files)} file(s):\n{listing}\n"
     try:
-        existing = path.read_text()
+        existing = path.read_text(encoding="utf-8")
     except (UnicodeDecodeError, OSError):
         return f"  {rel} (binary or unreadable — will be deleted)\n"
     diff = difflib.unified_diff(

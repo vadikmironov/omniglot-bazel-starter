@@ -28,6 +28,7 @@ from bootstrap.manifest import (
     enclosing_work_tree,
     feature_npm_packages,
     infer_orphans,
+    mark_executables,
     read_bootstrap_inventory,
     read_bootstrap_orphans,
     unignored_files,
@@ -160,8 +161,8 @@ def scaffold_repo(
             keep = [*keep, *paired]
         if rel in _MERGERS and dst.exists():
             # Written by the tool but not a verbatim copy, so step 5 skips it.
-            content = starter_package_json((source_root / rel).read_text(), keep)
-            existing = dst.read_text()
+            content = starter_package_json((source_root / rel).read_text(encoding="utf-8"), keep)
+            existing = dst.read_text(encoding="utf-8")
             if _MERGERS[rel] is merge_package_json:
                 merged = merge_package_json(content, existing, content, exact=paired)
             else:
@@ -172,12 +173,16 @@ def scaffold_repo(
             if confirm is not None and not confirm(dst, existing, merged):
                 print(f"    kept existing {rel}")
                 continue
-            dst.write_text(merged)
+            dst.write_text(merged, encoding="utf-8", newline="\n")
             continue
         if keep is not None:
             # A package.json without the packages of the example modules.
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_text(starter_package_json((source_root / rel).read_text(), keep))
+            dst.write_text(
+                starter_package_json((source_root / rel).read_text(encoding="utf-8"), keep),
+                encoding="utf-8",
+                newline="\n",
+            )
             managed.add(rel)
             continue
         if not _confirm_copy(source_root / rel, dst, manifest.original_name, repo_name, confirm):
@@ -217,7 +222,7 @@ def scaffold_repo(
     print("  Processing composite files...")
     for rel in resolved.composite:
         src = source_root / rel
-        content = src.read_text()
+        content = src.read_text(encoding="utf-8")
         filtered = filter_sections(content, selected_languages, selected_features, filename=rel)
         if module_dir != _SOURCE_MODULE_DIR:
             if rel == _PUBLISH_TOML:
@@ -245,13 +250,13 @@ def scaffold_repo(
         if rel in _MERGERS and dst.exists():
             everything = filter_sections(content, set(manifest.languages), set(manifest.features), filename=rel)
             shippable = _renamed(everything, dst, manifest.original_name, repo_name)
-            filtered = _MERGERS[rel](filtered, dst.read_text(), shippable)
+            filtered = _MERGERS[rel](filtered, dst.read_text(encoding="utf-8"), shippable)
         to_write = _resolve_managed(filtered, dst, confirm=confirm)
         if to_write is None:
             print(f"    kept existing {rel}")
             continue
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(to_write)
+        dst.write_text(to_write, encoding="utf-8", newline="\n")
         # Preserve executable bit
         if os.access(src, os.X_OK):
             dst.chmod(dst.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP)
@@ -304,6 +309,7 @@ def scaffold_repo(
     else:
         print("  Initializing git repository...")
         subprocess.run(["git", "init", "-b", "main"], cwd=target_path, check=True, capture_output=True)  # noqa: S607
+    mark_executables(source_root, target_path, files)
     return ScaffoldResult(files=files, orphans=orphans)
 
 
@@ -389,8 +395,8 @@ def _confirm_copy(src: Path, dst: Path, original_name: str, new_name: str, confi
     if confirm is None or src.is_symlink() or dst.is_symlink() or not dst.is_file():
         return True
     try:
-        existing = dst.read_text()
-        new_content = _renamed(src.read_text(), dst, original_name, new_name)
+        existing = dst.read_text(encoding="utf-8")
+        new_content = _renamed(src.read_text(encoding="utf-8"), dst, original_name, new_name)
     except UnicodeDecodeError:
         return True
     return existing == new_content or confirm(dst, existing, new_content)
@@ -432,7 +438,7 @@ def _resolve_managed(rendered: str, dst: Path, *, confirm: ConfirmOverwrite | No
     splice, so it is replaced like any other file; a note says so, because any
     local edits now belong inside the new region.
     """
-    existing = dst.read_text() if dst.exists() else None
+    existing = dst.read_text(encoding="utf-8") if dst.exists() else None
     new_content = rendered
     gained_region = existing is not None and has_user_region(rendered) and not has_user_region(existing)
     if existing is not None and has_user_region(rendered) and has_user_region(existing):
@@ -476,7 +482,9 @@ def _render_readme(
     src = source_root / _README_TEMPLATE
     if not src.is_file():
         return
-    rendered = filter_sections(src.read_text(), selected_languages, selected_features, filename=_README_OUTPUT)
+    rendered = filter_sections(
+        src.read_text(encoding="utf-8"), selected_languages, selected_features, filename=_README_OUTPUT
+    )
     rendered = rendered.replace(_CODE_DIR_PLACEHOLDER, module_dir)
     dst = target_path / _README_OUTPUT
     rendered = _renamed(rendered, dst, original_name, repo_name)
@@ -484,7 +492,7 @@ def _render_readme(
     if to_write is None:
         print(f"    kept existing {_README_OUTPUT}")
         return
-    dst.write_text(to_write)
+    dst.write_text(to_write, encoding="utf-8", newline="\n")
 
 
 # ── Name substitution ─────────────────────────────────────────────────
@@ -991,8 +999,8 @@ def _apply_substitutions(target_path: Path, rel_paths: Iterable[str], original_n
         path = target_path / rel
         if path.is_file() and not path.is_symlink() and _is_text_file(path):
             try:
-                content = path.read_text()
+                content = path.read_text(encoding="utf-8")
             except (UnicodeDecodeError, PermissionError):
                 continue
             if original_name in content:
-                path.write_text(content.replace(original_name, new_name))
+                path.write_text(content.replace(original_name, new_name), encoding="utf-8", newline="\n")

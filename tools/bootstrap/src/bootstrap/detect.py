@@ -42,7 +42,7 @@ def detect_repo(target: Path, manifest: BootstrapManifest) -> DetectedRepo | Non
     module_bazel = target / "MODULE.bazel"
     if not module_bazel.is_file():
         return None
-    name_match = _MODULE_NAME_RE.search(module_bazel.read_text())
+    name_match = _MODULE_NAME_RE.search(module_bazel.read_text(encoding="utf-8"))
     if name_match is None:
         return None
 

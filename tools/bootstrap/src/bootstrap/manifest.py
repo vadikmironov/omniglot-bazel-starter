@@ -364,12 +364,12 @@ def compute_prune_set(
 
 
 def _git(source_root: Path, *args: str) -> str | None:
-    """Output of a read-only git command in *source_root*, or None if it fails."""
+    """Output of a git command in *source_root*, or None if it fails."""
     try:
         result = subprocess.run(  # noqa: S603
             ["git", "-C", str(source_root), *args],  # noqa: S607
             capture_output=True,
-            text=True,
+            encoding="utf-8",
             check=True,
             timeout=10,
         )
@@ -417,14 +417,41 @@ def enclosing_work_tree(path: Path) -> str | None:
     return root
 
 
+def _executable_in_git(path: Path) -> set[str]:
+    """Files under *path* that the git index records as executable."""
+    staged = _git(path, "ls-files", "--stage") or ""
+    return {line.partition("\t")[2] for line in staged.splitlines() if line.startswith("100755")}
+
+
+def mark_executables(source_root: Path, target_path: Path, files: Iterable[str]) -> None:
+    """Record in git that the shipped scripts among *files* are executable.
+
+    Only where git cannot see that in the file, as on Windows. Bazel does not
+    accept a script without this mark on Linux and macOS.
+    """
+    if _git(target_path, "config", "--type=bool", "core.fileMode") != "false":
+        return
+    unmarked = _executable_in_git(source_root) & set(files) - _executable_in_git(target_path)
+    scripts = sorted(rel for rel in unmarked if (target_path / rel).is_file())
+    if scripts and _git(target_path, "update-index", "--add", "--chmod=+x", "--", *scripts) is None:
+        print(f"  WARNING: git did not record that these scripts are executable: {' '.join(scripts)}")
+
+
 def file_fingerprint(path: Path) -> str | None:
     """What the inventory records for *path*: ``sha256:<hex>`` of a file's
-    bytes, ``symlink:<target>`` for a symlink, None when it is neither."""
+    bytes, ``symlink:<target>`` for a symlink, None when it is neither.
+
+    The line ends of a text file do not count: Git for Windows can change them
+    in a clone. A NUL byte makes a file binary, as in Git.
+    """
     if path.is_symlink():
         return f"symlink:{path.readlink().as_posix()}"
     if not path.is_file():
         return None
-    return f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
+    content = path.read_bytes()
+    if b"\0" not in content:
+        content = content.replace(b"\r\n", b"\n")
+    return f"sha256:{hashlib.sha256(content).hexdigest()}"
 
 
 def write_bootstrap_marker(
@@ -486,7 +513,7 @@ def write_bootstrap_marker(
         content += "\n# Files the starter no longer ships that are still on disk.\n[orphans]\n"
         for rel, fingerprint in sorted(orphans.items()):
             content += f"{json.dumps(rel, ensure_ascii=False)} = {json.dumps(fingerprint, ensure_ascii=False)}\n"
-    (target_path / BOOTSTRAP_MARKER_FILE).write_text(content)
+    (target_path / BOOTSTRAP_MARKER_FILE).write_text(content, encoding="utf-8", newline="\n")
 
 
 def _read_marker_table(target_path: Path, table: str) -> dict[str, str] | None:
@@ -496,7 +523,7 @@ def _read_marker_table(target_path: Path, table: str) -> dict[str, str] | None:
     if not path.is_file():
         return None
     try:
-        entries = tomllib.loads(path.read_text()).get(table)
+        entries = tomllib.loads(path.read_text(encoding="utf-8")).get(table)
     except (tomllib.TOMLDecodeError, OSError):
         return None
     if not isinstance(entries, dict):
@@ -603,7 +630,7 @@ def read_bootstrap_marker(
     if not path.is_file():
         return None
     try:
-        repo = tomllib.loads(path.read_text()).get("repo", {})
+        repo = tomllib.loads(path.read_text(encoding="utf-8")).get("repo", {})
     except (tomllib.TOMLDecodeError, OSError):
         return None
     module_dir = repo.get("module_dir") or manifest.default_module_dir
