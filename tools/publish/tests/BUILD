@@ -1,6 +1,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
-load("@rules_python//python:defs.bzl", "py_test")
+load("@rules_python//python:defs.bzl", "py_binary", "py_test")
+load("@rules_python//python:packaging.bzl", "py_wheel")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("//tools/publish/lang:generic_publish_defs.bzl", "binary_bundle_publish", "library_archive_publish")
 
@@ -9,6 +10,7 @@ load("//tools/publish/lang:image_publish_defs.bzl", "image_publish")
 # --- END feature:publish_images ---
 
 load("//tools/publish/lang:java_publish_defs.bzl", "java_binary_publish", "java_publish")
+load("//tools/publish/lang:python_publish_defs.bzl", "python_binary_publish")
 
 # =========================================================================
 # Tier 1a: Synthetic fixture build tests
@@ -79,6 +81,28 @@ java_binary_publish(
     binary_target = ":fake_java_app",
 )
 
+write_file(
+    name = "fake_python_app_main",
+    out = "fake_python_app.py",
+    content = [
+        "import os",
+        "import sys",
+        "print(os.path.realpath(__file__), os.path.realpath(os.__file__), *sys.argv[1:], sep = '\\n')",
+    ],
+)
+
+py_binary(
+    name = "fake_python_app",
+    srcs = [":fake_python_app_main"],
+    tags = ["no-lint"],
+)
+
+python_binary_publish(
+    name = "test_python_binary_publish",
+    artifact_id = "test-python-app",
+    binary_target = ":fake_python_app",
+)
+
 build_test(
     name = "publish_macros_build_test",
     targets = [
@@ -146,14 +170,21 @@ sh_test(
     ],
 )
 
+py_wheel(
+    name = "fake_wheel",
+    distribution = "test_pkg",
+    version = "0.0.0",
+)
+
 sh_test(
     name = "publish_artifact_test",
     size = "small",
     srcs = ["publish_artifact_test.sh"],
     data = [
         "testlib.sh",
+        ":fake_wheel",
         "//tools/publish:publish_artifact.sh",
-        "//tools/publish:repackage_wheel.py",
+        "//tools/publish:repackage_wheel",
     ],
 )
 
@@ -168,7 +199,16 @@ sh_test(
         ":test_java_binary_publish",
         ":test_java_publish",
         ":test_library_archive_publish",
+        ":test_python_binary_publish",
     ],
+)
+
+py_test(
+    name = "test_python_binary_publish_start",
+    size = "small",
+    srcs = ["test_python_binary_publish.py"],
+    data = [":_test_python_binary_publish_tar"],
+    main = "test_python_binary_publish.py",
 )
 
 py_test(
@@ -231,6 +271,10 @@ py_test(
     size = "small",
     srcs = ["test_docker_login_helper.py"],
     data = ["//tools/publish:docker_login_helper.py"],
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
 )
 
 py_test(

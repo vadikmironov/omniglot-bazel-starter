@@ -18,27 +18,7 @@ trap 'rm -rf "${TMPDIR_TEST}"' EXIT
 DUMMY_FILE="${TMPDIR_TEST}/sample_artifact.txt"
 echo "test artifact content" > "${DUMMY_FILE}"
 
-# Create a minimal valid wheel for PyPI tests (repackage_wheel.py requires a real wheel)
-DUMMY_WHEEL="${TMPDIR_TEST}/test_pkg-0.0.0-py3-none-any.whl"
-python3 -c "
-import zipfile, csv, hashlib, base64, io
-dist_info = 'test_pkg-0.0.0.dist-info'
-entries = {
-    'test_pkg/__init__.py': b'# test\n',
-    dist_info + '/METADATA': b'Metadata-Version: 2.1\nName: test_pkg\nVersion: 0.0.0\n',
-    dist_info + '/WHEEL': b'Wheel-Version: 1.0\nGenerator: test\nRoot-Is-Purelib: true\nTag: py3-none-any\n',
-}
-buf = io.StringIO()
-w = csv.writer(buf, lineterminator='\n')
-for name, data in entries.items():
-    h = 'sha256=' + base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b'=').decode()
-    w.writerow((name, h, str(len(data))))
-w.writerow((dist_info + '/RECORD', '', ''))
-entries[dist_info + '/RECORD'] = buf.getvalue().encode()
-with zipfile.ZipFile('${DUMMY_WHEEL}', 'w', zipfile.ZIP_DEFLATED) as zf:
-    for name, data in entries.items():
-        zf.writestr(name, data)
-"
+DUMMY_WHEEL="${RUNFILES}/tools/publish/tests/test_pkg-0.0.0-py3-none-any.whl"
 
 # ---------------------------------------------------------------------------
 # Helper: run publish_artifact.sh with DRY_RUN and PUBLISH_VERSION
@@ -242,6 +222,7 @@ output=$(run_publish "PUBLISH_VERSION=2.5.0" \
     '' test_pkg '' whl)
 assert_contains "${output}" "Repackaged wheel:" "pypi repackaging runs"
 assert_contains "${output}" "test_pkg-2.5.0-py3-none-any.whl" "repackaged filename has new version"
+assert_equals 64 "$(sed -n 's/^  SHA-256: //p' <<< "${output}" | tr -d '\n' | wc -c | tr -d ' ')" "checksum of the wheel has 64 characters"
 assert_not_contains "${output}" "0.0.0" "placeholder version replaced"
 
 # Dev version with local identifier

@@ -104,7 +104,7 @@ jobs:
     steps:
     - name: Install packages
       run: |
-        dnf -y --setopt=install_weak_deps=0 install git python3 ${{ matrix.packages }}
+        dnf -y --setopt=install_weak_deps=0 install git python3 unzip ${{ matrix.packages }}
         if [ -d /opt/rh/gcc-toolset-13 ]; then
           echo /opt/rh/gcc-toolset-13/root/usr/bin >> "$GITHUB_PATH"
         fi

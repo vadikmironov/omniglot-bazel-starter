@@ -102,7 +102,8 @@ def _wrapper_script_content(
         "# Locate runfiles directory",
         "RUNFILES=\"${BASH_SOURCE[0]}.runfiles\"",
         "if [[ ! -d \"${RUNFILES}\" ]]; then",
-        "    RUNFILES=\"${0}.runfiles\"",
+        "    # On Windows, an .exe file starts this script.",
+        "    RUNFILES=\"${BASH_SOURCE[0]}.exe.runfiles\"",
         "fi",
         "",
         "# Source publish config generated from .bazelrc build settings",
@@ -150,6 +151,7 @@ def artifactory_upload(
         group_id = DEFAULT_MAVEN_GROUP,
         classifier = "",
         packaging = "zip",
+        tags = [],
         visibility = None):
     """Creates a runnable publish target that uploads an artifact.
 
@@ -168,6 +170,7 @@ def artifactory_upload(
         classifier: Maven classifier, empty if none. None selects the system
             and the CPU that the build is for (e.g., "linux-x86_64").
         packaging: File type/extension (e.g., "jar", "zip", "whl").
+        tags: Tags of the target.
         visibility: Bazel visibility.
     """
     if mode not in _VALID_MODES:
@@ -207,11 +210,12 @@ def artifactory_upload(
         "//tools/publish:publish_config",
     ]
     if mode == "pypi":
-        data_deps.append("//tools/publish:repackage_wheel.py")
+        data_deps.append("//tools/publish:repackage_wheel")
 
     sh_binary(
         name = name,
         srcs = [":" + gen],
         data = data_deps,
+        tags = tags,
         visibility = visibility,
     )

@@ -102,7 +102,7 @@ _BAZELRC_REPO_RE = re.compile(r"(?<![\w@])@@?([A-Za-z0-9_.+~-]+)//")
 _MODULE_REPO_NAME_RE = re.compile(r"\b(?:name|repo_name)\s*=\s*\"([^\"]+)\"")
 _MODULE_USE_REPO_RE = re.compile(r"use_repo\(([^)]*)\)", re.S)
 # The package of an absolute label in a BUILD or .bzl file.
-_PACKAGE_LABEL_RE = re.compile(r"\"//(?!visibility:)([\w/.-]+)[:\"]")
+_PACKAGE_LABEL_RE = re.compile(r"\"//(?!visibility:|conditions:)([\w/.-]+)[:\"]")
 
 # The files that ship only with publish_images.
 _PUBLISH_IMAGES_FILES = (

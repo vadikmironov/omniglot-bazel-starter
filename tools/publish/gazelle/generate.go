@@ -53,7 +53,7 @@ var canonicalBindings = map[string]publishBinding{
 	"go_library":   {kindLibraryArchive, roleLibrary},
 	"java_binary":  {kindJavaBinaryPublish, roleBinary},
 	"java_library": {kindJavaPublish, roleLibrary},
-	"py_binary":    {kindBinaryBundle, roleBinary},
+	"py_binary":    {kindPythonBinaryPublish, roleBinary},
 	"py_library":   {kindPythonPublish, roleLibrary},
 	"rust_binary":  {kindBinaryBundle, roleBinary},
 	"rust_library": {kindLibraryArchive, roleLibrary},
@@ -274,7 +274,7 @@ func (p *publishLang) buildArtifactRule(canonical *rule.Rule, binding publishBin
 	targetLabel := ":" + canonical.Name()
 
 	switch binding.publishKind {
-	case kindBinaryBundle, kindJavaBinaryPublish:
+	case kindBinaryBundle, kindPythonBinaryPublish, kindJavaBinaryPublish:
 		pub.SetAttr("artifact_id", artifactID)
 		pub.SetAttr("binary_target", targetLabel)
 	case kindLibraryArchive:

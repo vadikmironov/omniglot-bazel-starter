@@ -1,11 +1,11 @@
 load("@rules_python//python:defs.bzl", "py_binary", "py_library")
 load("//tools/lint:linters.bzl", "ruff_test", "ty_test")
-load("//tools/publish/lang:generic_publish_defs.bzl", "binary_bundle_publish")
 load("//tools/publish/lang:image_publish_defs.bzl", "image_publish")
+load("//tools/publish/lang:python_publish_defs.bzl", "python_binary_publish")
 
 package(default_visibility = ["//visibility:public"])
 
-binary_bundle_publish(
+python_binary_publish(
     name = "publish",
     artifact_id = "python-app",
     binary_target = ":python_app",

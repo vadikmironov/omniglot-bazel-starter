@@ -193,7 +193,7 @@ All bases pinned by digest. Single platform (`linux/amd64`) for the MVP. To bump
 
 | Target | Macro / Mode | When emitted |
 |---|---|---|
-| `:publish` | `java_publish`, `python_publish`, `java_binary_publish`, `binary_bundle_publish`, `library_archive_publish` (Maven/PyPI) | always, unless suppressed by `publish_ignore` / `publish_ignore_artifact` |
+| `:publish` | `java_publish`, `python_publish`, `java_binary_publish`, `python_binary_publish`, `binary_bundle_publish`, `library_archive_publish` (Maven/PyPI) | always, unless suppressed by `publish_ignore` / `publish_ignore_artifact` |
 | `:publish_image` | `image_publish` (OCI) | binaries only, unless suppressed by `publish_ignore` / `publish_ignore_image`, AND `[image_bases]` has an entry for the kind |
 
 ### Build flags

@@ -131,6 +131,13 @@ py_binary(
     deps = [":mint_lib"],
 )
 
+# Sets the version of a wheel before the upload.
+py_binary(
+    name = "repackage_wheel",
+    srcs = ["repackage_wheel.py"],
+    visibility = ["//visibility:public"],
+)
+
 # --- BEGIN feature:lint ---
 ruff_test(
     name = "mint_lib.lint",
@@ -143,6 +150,13 @@ ruff_test(
     name = "mint.lint",
     size = "small",
     srcs = [":mint"],
+    tags = ["lint"],
+)
+
+ruff_test(
+    name = "repackage_wheel.lint",
+    size = "small",
+    srcs = [":repackage_wheel"],
     tags = ["lint"],
 )
 # --- END feature:lint ---

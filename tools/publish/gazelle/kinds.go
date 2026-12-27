@@ -11,12 +11,13 @@ const (
 	loadJava    = "//tools/publish/lang:java_publish_defs.bzl"
 	loadImage   = "//tools/publish/lang:image_publish_defs.bzl"
 
-	kindBinaryBundle      = "binary_bundle_publish"
-	kindLibraryArchive    = "library_archive_publish"
-	kindPythonPublish     = "python_publish"
-	kindJavaPublish       = "java_publish"
-	kindJavaBinaryPublish = "java_binary_publish"
-	kindImagePublish      = "image_publish"
+	kindBinaryBundle        = "binary_bundle_publish"
+	kindLibraryArchive      = "library_archive_publish"
+	kindPythonPublish       = "python_publish"
+	kindPythonBinaryPublish = "python_binary_publish"
+	kindJavaPublish         = "java_publish"
+	kindJavaBinaryPublish   = "java_binary_publish"
+	kindImagePublish        = "image_publish"
 )
 
 // publishKinds declares the attributes gazelle is allowed to overwrite on
@@ -55,6 +56,13 @@ var publishKinds = map[string]rule.KindInfo{
 		MergeableAttrs: map[string]bool{
 			"distribution":   true,
 			"library_target": true,
+		},
+	},
+	kindPythonBinaryPublish: {
+		NonEmptyAttrs: map[string]bool{"binary_target": true},
+		MergeableAttrs: map[string]bool{
+			"artifact_id":   true,
+			"binary_target": true,
 		},
 	},
 	kindJavaPublish: {
@@ -99,7 +107,7 @@ var publishLoads = []rule.LoadInfo{
 	},
 	{
 		Name:    loadPython,
-		Symbols: []string{kindPythonPublish},
+		Symbols: []string{kindPythonPublish, kindPythonBinaryPublish},
 	},
 	{
 		Name:    loadJava,

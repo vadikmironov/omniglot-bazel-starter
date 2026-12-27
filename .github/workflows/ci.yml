@@ -241,14 +241,14 @@ jobs:
             name: Windows x64
             os: windows-latest
             setup: windows
-            targets: //modules/... //tools/electron/... //tools/js/...
+            targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
             exclude_tags: profiling-cpu,profiling-mem
             startup_opts: --output_base=C:/bazel_build
           - platform: windows-arm64
             name: Windows ARM64
             os: windows-11-arm
             setup: windows
-            targets: //modules/... //tools/electron/... //tools/js/...
+            targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
             exclude_tags: profiling-cpu,profiling-mem
             startup_opts: --output_base=C:/bazel_build
 
@@ -391,11 +391,11 @@ jobs:
   # Windows leg: build + test the language modules on the auto-configured MSVC
   # toolchain (.bazelrc build:windows).
   #
-  # Scoped to //modules/... and the JavaScript tools (//tools/electron/...,
-  # //tools/js/...), because the rest of //tools/... resolves clang-tidy,
-  # clang-format and llvm-symbolizer from //tools/cpp/llvm, which has no
-  # Windows entry. Profiling workloads are excluded by tag: gperftools and
-  # memray are Linux/macOS only.
+  # Scoped to //modules/..., the JavaScript tools (//tools/electron/...,
+  # //tools/js/...) and //tools/publish/..., because the rest of //tools/...
+  # resolves clang-tidy, clang-format and llvm-symbolizer from
+  # //tools/cpp/llvm, which has no Windows entry. Profiling workloads are
+  # excluded by tag: gperftools and memray are Linux/macOS only.
   build-windows:
     runs-on: windows-latest
     name: Build & test (Windows x64)
@@ -416,7 +416,7 @@ jobs:
       with:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-        targets: //modules/... //tools/electron/... //tools/js/...
+        targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
         exclude_tags: profiling-cpu,profiling-mem
 
   # Windows on arm64, same scope and same reasons as the x64 job above. The
@@ -441,5 +441,5 @@ jobs:
       with:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
         bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-        targets: //modules/... //tools/electron/... //tools/js/...
+        targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
         exclude_tags: profiling-cpu,profiling-mem

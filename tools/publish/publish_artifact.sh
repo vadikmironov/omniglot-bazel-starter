@@ -180,7 +180,8 @@ pom_url() {
 compute_sha256() {
     local file="$1"
     if command -v sha256sum &>/dev/null; then
-        sha256sum "${file}" | awk '{print $1}'
+        # With a file name that has a backslash, the output starts with one.
+        sha256sum < "${file}" | awk '{print $1}'
     elif command -v shasum &>/dev/null; then
         shasum -a 256 "${file}" | awk '{print $1}'
     else
@@ -343,16 +344,20 @@ upload_maven() {
 prep_pypi() {
     local script_dir
     script_dir="$(dirname "$0")"
-    local repackage_script="${script_dir}/repackage_wheel.py"
+    local repackage="${script_dir}/repackage_wheel"
 
-    if [ ! -f "${repackage_script}" ]; then
-        echo "ERROR: repackage_wheel.py not found at ${repackage_script}" >&2
+    if [ ! -f "${repackage}" ]; then
+        echo "ERROR: repackage_wheel not found at ${repackage}" >&2
         exit 1
+    fi
+    # On Windows, the file without .exe needs an installed Python.
+    if [ -f "${repackage}.exe" ]; then
+        repackage="${repackage}.exe"
     fi
 
     _REPACKAGE_TMPDIR=$(mktemp -d)
     local new_wheel
-    new_wheel=$(python3 "${repackage_script}" "${FILE_PATH}" "${VERSION}" "${_REPACKAGE_TMPDIR}")
+    new_wheel=$("${repackage}" "${FILE_PATH}" "${VERSION}" "${_REPACKAGE_TMPDIR}")
 
     if [ ! -f "${new_wheel}" ]; then
         echo "ERROR: Wheel repackaging failed — output not found" >&2
