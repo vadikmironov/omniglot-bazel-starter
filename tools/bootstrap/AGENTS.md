@@ -162,7 +162,7 @@ only it is deselected, the `publish_gen` finalizer reaps every `:publish_image` 
   (per-language composite files gated on feature **AND** language — e.g. lint's per-language
   gazelle generators), and `[features.X.npm_packages]` (the packages of a `package.json`
   that go with the feature). Current: `publish` (requires `go`+`python`), `lint` (requires `go`),
-  `publish_images` (`requires_features = ["publish"]`), `coverage`,
+  `publish_images` and `publish_github` (`requires_features = ["publish"]`), `coverage`,
   `profiling` (requires `rust`+`go`+`python`), `electron` (requires `js`; owns
   `tools/electron`, the `feature:electron` include in `MODULE.bazel` and the `electron`
   package of the root `package.json`), `host_toolchains`, `vendor_toolchains`

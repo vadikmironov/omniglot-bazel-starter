@@ -66,19 +66,21 @@ bazel run //tools/publish:mint -- --mode dev --include-pub-targets all --dry-run
 | `--mode` | Yes | `dev` (working tree) or `release` (worktree + tagging) |
 | `--include-pub-targets` | Yes | `artifacts` (Maven/PyPI `:publish` only), `images` (OCI `:publish_image` only), or `all` (both, artifact-first per module). Mandatory — both registries have non-trivial blast radius and different audit trails, so the choice is explicit on every invocation. |
 | `--scope` | No | Component set name, Bazel label (`//...`), or omit for everything |
-| `--branch` | Release only | Branch to release from (e.g., `main`) |
+| `--branch` | Release without a plan file | Branch to release from (e.g., `main`) |
 | `--version` | No | Explicit version override (skips git tag resolution) |
+| `--write-plan FILE` | No | Write the versions of the current checkout to a file, and stop |
+| `--read-plan FILE` | No | Publish the current checkout with the versions of the file. Makes no git tags |
 | `--dry-run` | No | Print plan without executing |
 
 ### How It Works
 
-1. **Resolve scope** — maps `--scope` to a list of module labels
+1. **Resolve scope** — maps `--scope` to a list of module labels. Without a scope, these are the modules of `.publish.toml` and each other package with a `:publish` target
 2. **Group by version scope** — repo-wide, component set, or independent
 3. **Resolve version** — queries git tags, applies schema (semver/calver/gitdate). A release uses the tags and commits of `origin/<branch>`, a dev version those of the current checkout.
 4. **Discover targets** — for each module, `bazel query` checks whether `:publish_image` exists. Libraries and binary kinds without a configured `[image_bases]` entry simply fall through.
 5. **Execute** — for each module, runs the artifact track (`:publish`) first, then the image track (`:publish_image`) if discovered. Both invocations carry `PUBLISH_VERSION` and `PUBLISH_MODE`, and give the version to the build (see [Show the Version in a Program](#show-the-version-in-a-program)). `--include-pub-targets` selects which track(s) to invoke.
 
-In release mode, mint additionally:
+In a release of a branch, mint additionally:
 - Validates that `origin/<branch>` exists in the local clone (run `git fetch` first)
 - Creates a secure worktree at the branch tip and builds in the directory of the Bazel workspace in it
 - Stops before tagging if the branch does not contain the workspace
@@ -305,6 +307,35 @@ build:publish --//tools/publish:maven_release_repo=maven-releases
 build:publish --//tools/publish:maven_snapshot_repo=maven-snapshots
 ```
 
+## Release from More Than One Computer
+
+A computer builds only for its own system, and `mint` skips a module that this
+system cannot build. To release for more systems, for example with the build
+agents of Jenkins or TeamCity, do these steps. Each one needs a checkout of the
+same commit.
+
+1. On one agent, set the versions, and give the file to the other agents:
+
+   ```bash
+   bazel run //tools/publish:mint -- --mode release --include-pub-targets artifacts --write-plan plan.json
+   ```
+
+2. On each agent, build and publish:
+
+   ```bash
+   bazel run //tools/publish:mint -- --mode release --include-pub-targets artifacts --read-plan plan.json
+   ```
+
+3. If all agents succeeded, push the git tags from one agent. GitHub releases do not need this step.
+
+   ```bash
+   for tag in $(jq -r '.[].tag' plan.json); do git tag "$tag" && git push origin "$tag"; done
+   ```
+
+A JAR and a pure Python wheel have the same name on each system, and many
+registries refuse a second upload of a release. Put these modules into a
+component set, and release it with `--scope` from one agent.
+
 ## GitHub Releases
 
 ```
@@ -318,9 +349,22 @@ draft on GitHub and publish it.
 
 - **Tools:** the upload uses the GitHub CLI, `gh`. Log in with `gh auth login`, or set `GH_TOKEN`.
 - **Second run:** if the version and the commit are the same, the files replace the ones in the draft. If the release is published, or the draft is for another commit, the upload stops.
-- **More than one computer:** each system adds its files to the same draft. Make the draft before the uploads start, because two uploads at the same time can make two drafts. A JAR and a pure Python wheel have the same name on each system, so publish them from one computer only.
+- **More than one computer:** each system adds its files to the same draft. Publish from one computer after the other, because two uploads at the same time can make two drafts. A JAR and a pure Python wheel have the same name on each system: the last upload stays.
 - **Development versions:** `mint --mode dev` stops, because a GitHub release needs a tag.
 - **Libraries:** Maven and pip cannot use a release as a registry. For libraries, use one of the other platforms.
+
+### Release Workflow
+
+The feature `publish_github` adds `.github/workflows/release.yml`. It makes the
+draft with the files of all systems, and needs none of the settings above.
+
+1. Start the workflow on GitHub: Actions, Release, Run workflow. The version, the scope and the systems are optional.
+2. When it is done, look at the draft and publish it. GitHub makes the git tag then.
+
+The systems build one after the other. If one fails, run the failed jobs again:
+they use the same versions and the same commit. If you start the workflow again
+for a different commit, delete the draft first. To change the systems, edit the
+runners in the workflow file.
 
 ## Authentication
 
