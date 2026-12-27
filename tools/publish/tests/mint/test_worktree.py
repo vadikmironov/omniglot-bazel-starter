@@ -3,6 +3,7 @@
 Uses real temporary git repos — no mocking.
 """
 
+import os
 import subprocess
 import tempfile
 import unittest
@@ -73,6 +74,7 @@ class TestCreateWorktree(unittest.TestCase):
         finally:
             remove_worktree(wt, cwd=self.clone)
 
+    @unittest.skipIf(os.name == "nt", "Windows has no file modes")
     def test_restrictive_permissions(self):
         wt = create_worktree("main", cwd=self.clone)
         try:

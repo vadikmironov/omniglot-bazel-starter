@@ -21,7 +21,7 @@ echo "test artifact content" > "${DUMMY_FILE}"
 # Create a minimal valid wheel for PyPI tests (repackage_wheel.py requires a real wheel)
 DUMMY_WHEEL="${TMPDIR_TEST}/test_pkg-0.0.0-py3-none-any.whl"
 python3 -c "
-import zipfile, csv, hashlib, base64, io
+import zipfile, csv, hashlib, base64, io, sys
 dist_info = 'test_pkg-0.0.0.dist-info'
 entries = {
     'test_pkg/__init__.py': b'# test\n',
@@ -35,10 +35,10 @@ for name, data in entries.items():
     w.writerow((name, h, str(len(data))))
 w.writerow((dist_info + '/RECORD', '', ''))
 entries[dist_info + '/RECORD'] = buf.getvalue().encode()
-with zipfile.ZipFile('${DUMMY_WHEEL}', 'w', zipfile.ZIP_DEFLATED) as zf:
+with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_DEFLATED) as zf:
     for name, data in entries.items():
         zf.writestr(name, data)
-"
+" "${DUMMY_WHEEL}"
 
 # ---------------------------------------------------------------------------
 # Helper: run publish_artifact.sh with DRY_RUN and PUBLISH_VERSION

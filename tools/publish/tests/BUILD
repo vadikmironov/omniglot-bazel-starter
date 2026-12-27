@@ -263,6 +263,10 @@ py_test(
     size = "small",
     srcs = ["test_docker_login_helper.py"],
     data = ["//tools/publish:docker_login_helper.py"],
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
 )
 
 py_test(
