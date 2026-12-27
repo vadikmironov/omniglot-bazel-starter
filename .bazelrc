@@ -50,6 +50,12 @@ common --repo_env=DO_NOT_TRACK=1
 # Developer Mode or an administrator account; user.bazelrc.template has the
 # opt-out. https://bazel.build/configure/windows
 startup --windows_enable_symlinks
+
+# Materialize runfiles as a tree rather than a manifest. The shell scripts and a
+# js_test find their files only in a tree. A manifest maps files only, so
+# Rlocation cannot resolve a directory -- which the embedded Python runtime of a
+# C++ program does to put library paths on sys.path.
+build:windows --enable_runfiles
 # --- END lang:core ---
 
 # --- BEGIN lang:js ---
@@ -57,9 +63,6 @@ startup --windows_enable_symlinks
 # bash script. A build, a test and a start of a JavaScript target then need no
 # Unix shell. rules_js calls this launcher experimental.
 build:windows --@aspect_rules_js//js:use_hermetic_launcher
-
-# With the native launcher, a js_test finds Node.js only in a runfiles tree.
-build:windows --enable_runfiles
 # --- END lang:js ---
 
 # --- BEGIN feature:publish ---
@@ -135,10 +138,6 @@ build:windows --features=-default_cpp_std --cxxopt=/std:c++23preview --cxxopt=/W
 # MSVC defaults source and execution charsets to the system codepage; fmt
 # static_asserts against that. Applies to C as well, hence copt not cxxopt.
 build:windows --copt=/utf-8
-# Materialize runfiles as a tree rather than a manifest. A manifest maps files
-# only, so Rlocation cannot resolve a directory -- which the embedded Python
-# runtime does to put library paths on sys.path.
-build:windows --enable_runfiles
 
 # Hermetic GCC toolchain selection (wiring/rationale in cpp_segment.MODULE.bazel).
 build:gcc_hermetic --extra_toolchains=@gcc_toolchain_x86_64//:cc_toolchain
