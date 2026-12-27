@@ -91,6 +91,11 @@ common:windows --credential_helper_timeout=60s
 # build:publish --//tools/publish:pypi_repo=pypi-local
 # build:publish --//tools/publish:generic_repo=generic-local
 
+# Optimize the published C++ and Rust programs. Without --strip=always, an
+# optimized Go program keeps its debug symbols and is two times as large.
+build:publish --compilation_mode=opt
+build:publish --strip=always
+
 # A published Python application has the interpreter without its debug symbols.
 build:publish --@rules_python//python/config_settings:py_pbs_distribution=install_only_stripped
 # --- END feature:publish ---
