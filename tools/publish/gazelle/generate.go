@@ -10,16 +10,6 @@ import (
 	"github.com/bazelbuild/bazel-gazelle/rule"
 )
 
-// publishBinding pairs a canonical rule kind (cc_binary, py_library, …)
-// with the publish kind it maps to. role distinguishes "binary" from
-// "library" since those affect which target attribute we emit
-// (binary_target vs library_target). A "desktop" app gets binary_target,
-// but no container image.
-type publishBinding struct {
-	publishKind string
-	role        string
-}
-
 // pythonDistribution composes the wheel distribution name from a
 // configured prefix and a kebab-cased artifact id. An empty prefix
 // yields just the artifact id (no leading dash).
@@ -31,10 +21,6 @@ func pythonDistribution(prefix, artifactID string) string {
 }
 
 const (
-	roleBinary  = "binary"
-	roleLibrary = "library"
-	roleDesktop = "desktop"
-
 	// tagPublishBundle, when present in a java_binary's `tags` attribute,
 	// downgrades its publish target from java_binary_publish (fat JAR, the
 	// JVM-idiomatic default) back to binary_bundle_publish (a zip of the
@@ -48,18 +34,18 @@ const (
 // to publish-rule kind, for all binaries + libraries the repo ships.
 // Language-specific libraries (java_library, py_library) route to their own
 // publish macros; everything else uses the generic pair.
-var canonicalBindings = map[string]publishBinding{
-	"cc_binary":    {kindBinaryBundle, roleBinary},
-	"electron_app": {kindElectronAppPublish, roleDesktop},
-	"cc_library":   {kindLibraryArchive, roleLibrary},
-	"go_binary":    {kindBinaryBundle, roleBinary},
-	"go_library":   {kindLibraryArchive, roleLibrary},
-	"java_binary":  {kindJavaBinaryPublish, roleBinary},
-	"java_library": {kindJavaPublish, roleLibrary},
-	"py_binary":    {kindPythonBinaryPublish, roleBinary},
-	"py_library":   {kindPythonPublish, roleLibrary},
-	"rust_binary":  {kindBinaryBundle, roleBinary},
-	"rust_library": {kindLibraryArchive, roleLibrary},
+var canonicalBindings = map[string]string{
+	"cc_binary":    kindBinaryBundle,
+	"electron_app": kindElectronAppPublish,
+	"cc_library":   kindLibraryArchive,
+	"go_binary":    kindBinaryBundle,
+	"go_library":   kindLibraryArchive,
+	"java_binary":  kindJavaBinaryPublish,
+	"java_library": kindJavaPublish,
+	"py_binary":    kindPythonBinaryPublish,
+	"py_library":   kindPythonPublish,
+	"rust_binary":  kindBinaryBundle,
+	"rust_library": kindLibraryArchive,
 }
 
 // imageFormula carries the per-kind image_publish attribute templates,
@@ -88,10 +74,8 @@ type imageFormula struct {
 }
 
 // imageFormulas is the per-kind table referenced from
-// IMAGE_PUBLISH_SPEC.md. Library kinds are intentionally absent — only
-// binary canonicals receive :publish_image. New binary kinds added to
-// canonicalBindings must also be added here, otherwise generate.go skips
-// image emission silently for them (which would be a real bug).
+// IMAGE_PUBLISH_SPEC.md. Only the kinds in this table receive
+// :publish_image. Libraries and Electron apps are intentionally absent.
 var imageFormulas = map[string]imageFormula{
 	"java_binary": {
 		binaryTargetSuffix: "_deploy.jar",
@@ -195,7 +179,7 @@ func (p *publishLang) GenerateRules(args language.GenerateArgs) language.Generat
 			"# gazelle:%s to suppress.", baseName, directiveIgnore)
 		return language.GenerateResult{}
 	}
-	binding, ok := canonicalBindings[nameMatch.Kind()]
+	publishKind, ok := canonicalBindings[nameMatch.Kind()]
 	if !ok {
 		p.warn(args.Rel, "canonical rule %q has kind %q which is not publishable. "+
 			"Change the rule kind, or add # gazelle:%s to suppress.",
@@ -216,7 +200,7 @@ func (p *publishLang) GenerateRules(args language.GenerateArgs) language.Generat
 	// fanned out alongside the JAR (e.g., bundled config files, native
 	// libraries) — those keep the polyglot zip-bundle behaviour.
 	if canonical.Kind() == "java_binary" && hasTag(canonical, tagPublishBundle) {
-		binding = publishBinding{kindBinaryBundle, roleBinary}
+		publishKind = kindBinaryBundle
 	}
 
 	var gen, empty []*rule.Rule
@@ -224,13 +208,13 @@ func (p *publishLang) GenerateRules(args language.GenerateArgs) language.Generat
 	if p.ignoredArtifact[args.Rel] {
 		empty = append(empty, ownedRules(args, isArtifactKind)...)
 	} else {
-		gen = append(gen, p.buildArtifactRule(canonical, binding, baseName))
+		gen = append(gen, p.buildArtifactRule(canonical, publishKind, baseName))
 	}
-	// Image track (binaries only).
-	if binding.role == roleBinary {
+	// Image track (kinds with an image formula only).
+	if formula, ok := imageFormulas[canonical.Kind()]; ok {
 		if !p.images || p.ignoredImage[args.Rel] {
 			empty = append(empty, ownedRules(args, isImageKind)...)
-		} else if img := p.buildImageRule(canonical, args.Rel, baseName); img != nil {
+		} else if img := p.buildImageRule(canonical, formula, args.Rel, baseName); img != nil {
 			gen = append(gen, img)
 		}
 		// img == nil means buildImageRule warned about a missing [image_bases]
@@ -271,12 +255,12 @@ func isArtifactKind(kind string) bool { return kind != kindImagePublish }
 
 // buildArtifactRule emits the :publish rule. Pure of any image concerns
 // — splitting it out keeps the historical artifact-only path unchanged.
-func (p *publishLang) buildArtifactRule(canonical *rule.Rule, binding publishBinding, baseName string) *rule.Rule {
-	pub := rule.NewRule(binding.publishKind, "publish")
+func (p *publishLang) buildArtifactRule(canonical *rule.Rule, publishKind, baseName string) *rule.Rule {
+	pub := rule.NewRule(publishKind, "publish")
 	artifactID := strings.ReplaceAll(baseName, "_", "-")
 	targetLabel := ":" + canonical.Name()
 
-	switch binding.publishKind {
+	switch publishKind {
 	case kindBinaryBundle, kindPythonBinaryPublish, kindJavaBinaryPublish, kindElectronAppPublish:
 		pub.SetAttr("artifact_id", artifactID)
 		pub.SetAttr("binary_target", targetLabel)
@@ -310,17 +294,7 @@ func (p *publishLang) buildArtifactRule(canonical *rule.Rule, binding publishBin
 // concerns archive shape, not container shape; both java image variants
 // (fat JAR vs. polyglot bundle) still want a Java image, so the formula
 // is keyed on the canonical's actual kind, not its routed publish kind.
-func (p *publishLang) buildImageRule(canonical *rule.Rule, rel, baseName string) *rule.Rule {
-	formula, ok := imageFormulas[canonical.Kind()]
-	if !ok {
-		// canonicalBindings says it's a binary, imageFormulas doesn't
-		// have it — that's a code-level oversight, not a user issue.
-		// Surface it as a warning so it gets noticed without breaking
-		// the run (canonicalBindings still emitted the artifact rule).
-		p.warn(rel, "kind %q is a binary in canonicalBindings but has no image formula; "+
-			"add it to imageFormulas in generate.go.", canonical.Kind())
-		return nil
-	}
+func (p *publishLang) buildImageRule(canonical *rule.Rule, formula imageFormula, rel, baseName string) *rule.Rule {
 	base, hasBase := p.imgCfg.Bases[canonical.Kind()]
 	if !hasBase {
 		p.warn(rel, "no [image_bases] entry for kind %q; skipping :publish_image. "+
