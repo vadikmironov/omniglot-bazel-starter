@@ -86,7 +86,7 @@ write_file(
     content = [
         "import os",
         "import sys",
-        "print(os.path.realpath(os.path.dirname(os.__file__)), *sys.argv[1:], sep = '\\n')",
+        "print(os.path.realpath(__file__), os.path.realpath(os.__file__), *sys.argv[1:], sep = '\\n')",
     ],
 )
 

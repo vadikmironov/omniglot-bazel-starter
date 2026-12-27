@@ -30,9 +30,11 @@ class PythonBinaryPublishTest(unittest.TestCase):
                 [program, "one", "two words"], env=env, check=True, stdout=subprocess.PIPE, text=True
             )
 
-        python, *arguments = output.stdout.splitlines()
+        app, python, *arguments = output.stdout.splitlines()
         self.assertEqual(arguments, ["one", "two words"])
-        self.assertTrue(Path(python).is_relative_to(folder), python)
+        # On macOS, the application does not unpack itself into TMPDIR.
+        runfiles = Path(app).parents[4]
+        self.assertTrue(Path(python).is_relative_to(runfiles), f"{python} is not in {runfiles}")
 
 
 if __name__ == "__main__":
