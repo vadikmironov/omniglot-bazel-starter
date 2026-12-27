@@ -231,10 +231,13 @@ class TestBuildPlanEdge(unittest.TestCase):
         self.repo = Path(self.tmpdir)
         _init_repo(self.repo)
 
-    def test_empty_scope(self):
-        config = _make_config()
-        plan = build_plan(config, mode="dev", scope=None, cwd=self.repo)
-        self.assertEqual(plan.groups, [])
+    def test_no_scope(self):
+        """Without a scope, the plan has the modules of the config and the others with a :publish target."""
+        config = _make_config(component_sets={"tools": ["//modules/a", "//modules/b"]})
+        with patch("mint.engine._find_publish_modules", return_value=["//modules/b", "//modules/c"]):
+            plan = build_plan(config, mode="release", cwd=self.repo)
+        modules = {g.tag: g.modules for g in plan.groups}
+        self.assertEqual(modules, {"v0.0.1": ["//modules/c"], "tools/v0.0.1": ["//modules/a", "//modules/b"]})
 
     def test_formatted_version_with_prefix(self):
         config = _make_config(schema="prefix_{s}")
@@ -335,6 +338,30 @@ class TestExecutePlan(unittest.TestCase):
         )
         self.assertEqual(mock_run.call_args.kwargs["env"]["PUBLISH_VERSION"], "1.2.3")
         self.assertEqual(mock_run.call_args.kwargs["env"]["PUBLISH_TAG"], "v1.2.3")
+
+    def test_skips_a_target_that_this_system_cannot_build(self):
+        for answer, commands in (("True\n", ["cquery"]), ("False\n", ["cquery", "run"])):
+            with (
+                self.subTest(answer),
+                patch("mint.engine.sys.platform", "linux"),
+                patch("mint.engine.subprocess.run") as mock_run,
+                redirect_stdout(io.StringIO()),
+            ):
+                mock_run.return_value.stdout = answer
+                _run_publish("//modules/a:publish", "1.2.3", "release", "v1.2.3")
+                self.assertEqual([call.args[0][1] for call in mock_run.call_args_list], commands)
+
+    def test_windows_runs_a_garbage_collection_before_each_build(self):
+        for platform, commands in (("win32", ["info", "run"]), ("linux", ["run"]), ("darwin", ["run"])):
+            with (
+                self.subTest(platform),
+                patch("mint.engine.sys.platform", platform),
+                patch("mint.engine._is_incompatible", return_value=False),
+                patch("mint.engine.subprocess.run") as mock_run,
+                redirect_stdout(io.StringIO()),
+            ):
+                _run_publish("//modules/a:publish", "1.2.3", "release", "v1.2.3")
+                self.assertEqual([call.args[0][1] for call in mock_run.call_args_list], commands)
 
     @patch("mint.engine._bazel_target_exists", return_value=True)
     @patch("mint.engine._run_publish")

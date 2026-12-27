@@ -1,7 +1,8 @@
 # CI workflows
 
 `ci.yml` runs on every PR and push to `main`; `integration.yml` runs weekly;
-`renovate.yml` runs the dependency bot every six hours.
+`renovate.yml` runs the dependency bot every six hours. `release.yml` runs by hand
+and makes a draft release (see `tools/publish/README.md`).
 
 ## What runs when
 

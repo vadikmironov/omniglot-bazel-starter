@@ -130,8 +130,6 @@ modules = [
 [component_sets.cpp_all]
 modules = [
     "//modules/cpp_app",
-    "//modules/cpp_app_with_ext_dep",
-    "//modules/cpp_py_bootstrap_app",
     "//modules/cpp_py_ext_module",
 ]
 
