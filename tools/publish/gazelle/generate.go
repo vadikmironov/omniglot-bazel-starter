@@ -13,7 +13,8 @@ import (
 // publishBinding pairs a canonical rule kind (cc_binary, py_library, …)
 // with the publish kind it maps to. role distinguishes "binary" from
 // "library" since those affect which target attribute we emit
-// (binary_target vs library_target).
+// (binary_target vs library_target). A "desktop" app gets binary_target,
+// but no container image.
 type publishBinding struct {
 	publishKind string
 	role        string
@@ -32,6 +33,7 @@ func pythonDistribution(prefix, artifactID string) string {
 const (
 	roleBinary  = "binary"
 	roleLibrary = "library"
+	roleDesktop = "desktop"
 
 	// tagPublishBundle, when present in a java_binary's `tags` attribute,
 	// downgrades its publish target from java_binary_publish (fat JAR, the
@@ -43,11 +45,12 @@ const (
 )
 
 // canonicalBindings is the one-to-one mapping from canonical source-rule kind
-// to publish-rule kind. Ten entries covering all binaries + libraries the
-// repo ships. Language-specific libraries (java_library, py_library) route
-// to their own publish macros; everything else uses the generic pair.
+// to publish-rule kind, for all binaries + libraries the repo ships.
+// Language-specific libraries (java_library, py_library) route to their own
+// publish macros; everything else uses the generic pair.
 var canonicalBindings = map[string]publishBinding{
 	"cc_binary":    {kindBinaryBundle, roleBinary},
+	"electron_app": {kindElectronAppPublish, roleDesktop},
 	"cc_library":   {kindLibraryArchive, roleLibrary},
 	"go_binary":    {kindBinaryBundle, roleBinary},
 	"go_library":   {kindLibraryArchive, roleLibrary},
@@ -274,7 +277,7 @@ func (p *publishLang) buildArtifactRule(canonical *rule.Rule, binding publishBin
 	targetLabel := ":" + canonical.Name()
 
 	switch binding.publishKind {
-	case kindBinaryBundle, kindPythonBinaryPublish, kindJavaBinaryPublish:
+	case kindBinaryBundle, kindPythonBinaryPublish, kindJavaBinaryPublish, kindElectronAppPublish:
 		pub.SetAttr("artifact_id", artifactID)
 		pub.SetAttr("binary_target", targetLabel)
 	case kindLibraryArchive:

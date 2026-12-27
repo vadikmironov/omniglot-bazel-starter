@@ -1,7 +1,7 @@
 # Publish Infrastructure
 
 Publish artifacts to Artifactory, Nexus, or Gitea package registries
-(Maven/PyPI), and OCI container images to a Docker registry. A single
+(Maven/PyPI) or to GitHub releases, and OCI container images to a Docker registry. A single
 `mint` invocation handles version resolution, tagging, and pushes to
 both registry types in a coordinated run.
 
@@ -215,6 +215,7 @@ PUBLISH_VERSION=1.2.3 bazel run --config=publish //modules/java_app:publish_imag
 |---------|-------------|
 | `PUBLISH_VERSION` | Version string (required for both tracks) |
 | `PUBLISH_MODE` | `dev` or `release` — affects Maven repo selection (snapshot vs release) and appends `-SNAPSHOT` to version |
+| `PUBLISH_TAG` | Tag of the GitHub release. The default is `v<PUBLISH_VERSION>` |
 | `PUBLISH_DOCKER_URL` | Override the build-flag-default OCI registry URL |
 | `PUBLISH_DOCKER_REPO` | Override the build-flag-default OCI repository |
 | `DRY_RUN` | Artifact track only — set to `1` to print URL without uploading |
@@ -232,12 +233,14 @@ app tar, image, push launcher) without pushing. Push happens only at
 | `python_publish` | Python libraries (wheel) | PyPI |
 | `python_binary_publish` | Python apps with their interpreter (tar.gz) | Maven |
 | `binary_bundle_publish` | C++, Rust, Go apps (zip) | Maven |
+| `electron_app_publish` | Electron apps (zip) | Maven |
 | `library_archive_publish` | Libraries (zip) | Maven |
 | `image_publish` | App binaries (OCI container image) | Docker registry |
 
 Language-specific macros are in `//tools/publish/lang/`:
 - `java_publish_defs.bzl` — Java JAR publishing
 - `python_publish_defs.bzl` — Python wheel and app publishing (requires `rules_python`)
+- `electron_publish_defs.bzl` — Electron apps
 - `generic_publish_defs.bzl` — Binary bundles and library archives
 - `image_publish_defs.bzl` — OCI container images for any binary kind
 
@@ -249,8 +252,8 @@ The core `artifactory_upload` macro is in `//tools/publish:publish_defs.bzl`.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--//tools/publish:url` | (empty) | Base URL of the artifact (Maven/PyPI) registry |
-| `--//tools/publish:platform` | `artifactory` | Platform: `artifactory`, `nexus`, or `gitea` |
+| `--//tools/publish:url` | (empty) | Base URL of the artifact (Maven/PyPI) registry, or URL of the GitHub repository |
+| `--//tools/publish:platform` | `artifactory` | Platform: `artifactory`, `nexus`, `gitea`, or `github` |
 | `--//tools/publish:owner` | (empty) | Package owner/namespace (Gitea only) |
 | `--//tools/publish:maven_release_repo` | (empty) | Maven release repository name |
 | `--//tools/publish:maven_snapshot_repo` | (empty) | Maven snapshot repository name |
@@ -266,7 +269,7 @@ upload mode and `PUBLISH_MODE`:
 
 | Mode | Resolution chain |
 |------|-----------------|
-| Maven (`java_publish`, `java_binary_publish`, `python_binary_publish`, `binary_bundle_publish`, `library_archive_publish`) | `PUBLISH_MODE=dev` → `maven_snapshot_repo`; otherwise → `maven_release_repo`; fallback → `generic_repo`; else fail |
+| Maven (`java_publish`, `java_binary_publish`, `python_binary_publish`, `binary_bundle_publish`, `electron_app_publish`, `library_archive_publish`) | `PUBLISH_MODE=dev` → `maven_snapshot_repo`; otherwise → `maven_release_repo`; fallback → `generic_repo`; else fail |
 | PyPI (`python_publish`) | `pypi_repo` → `generic_repo` → fail |
 | Generic | `generic_repo` → fail |
 | OCI (`image_publish`) | `docker_repo` → `generic_repo` → fail. URL resolves from `docker_url` (no fallback). Snapshot/release discrimination is encoded in `PUBLISH_VERSION` (the tag), not the repo. |
@@ -276,7 +279,7 @@ then the `.bazelrc` flag default. If nothing is configured, the target fails wit
 a message showing exactly which flag to set.
 
 If `repo_name` is passed explicitly in a macro, it is used directly — no
-resolution chain, no fallback.
+resolution chain, no fallback. GitHub releases use no repository name.
 
 ### Shared Team Config (`.bazelrc`)
 
@@ -302,9 +305,27 @@ build:publish --//tools/publish:maven_release_repo=maven-releases
 build:publish --//tools/publish:maven_snapshot_repo=maven-snapshots
 ```
 
+## GitHub Releases
+
+```
+build:publish --//tools/publish:platform=github
+build:publish --//tools/publish:url=https://github.com/<owner>/<repository>
+```
+
+With these settings, `mint --mode release` puts the files of all modules with
+the same version tag into one draft release. When mint is done, look at the
+draft on GitHub and publish it.
+
+- **Tools:** the upload uses the GitHub CLI, `gh`. Log in with `gh auth login`, or set `GH_TOKEN`.
+- **Second run:** if the version and the commit are the same, the files replace the ones in the draft. If the release is published, or the draft is for another commit, the upload stops.
+- **More than one computer:** each system adds its files to the same draft. Make the draft before the uploads start, because two uploads at the same time can make two drafts. A JAR and a pure Python wheel have the same name on each system, so publish them from one computer only.
+- **Development versions:** `mint --mode dev` stops, because a GitHub release needs a tag.
+- **Libraries:** Maven and pip cannot use a release as a registry. For libraries, use one of the other platforms.
+
 ## Authentication
 
-All authentication flows share a single credential source: `~/.netrc`.
+Except for GitHub releases, all authentication flows share a single credential
+source: `~/.netrc`.
 
 ### Local Setup
 
@@ -401,8 +422,9 @@ future enhancement (tracked in `IMAGE_PUBLISH_SPEC.md`).
 | Artifactory | `{URL}/{repo}/{group-path}/{artifact}/{ver}/{file}` | `{URL}/{repo}/` | `{URL}/{repo}/{path}/{file}` |
 | Nexus | `{URL}/repository/{repo}/{group-path}/{artifact}/{ver}/{file}` | `{URL}/repository/{repo}/` | `{URL}/repository/{repo}/{path}/{file}` |
 | Gitea | `{URL}/api/packages/{owner}/maven/...` | `{URL}/api/packages/{owner}/pypi` | `{URL}/api/packages/{owner}/generic/...` |
+| GitHub | file of the release | file of the release | file of the release |
 
-All artifact uploads use `curl` with `--netrc` authentication. PyPI wheels are uploaded via the
+All artifact uploads to a registry use `curl` with `--netrc` authentication. PyPI wheels are uploaded via the
 standard PyPI upload protocol (multipart POST), with the wheel automatically repackaged
 at publish time to embed the correct `PUBLISH_VERSION` in metadata and filename.
 
@@ -463,6 +485,20 @@ The tar.gz has the app, its dependencies and the Python interpreter, about
 |--------|--------------------|-------|
 | Linux, macOS | `my_app.pyz` | Needs `bash` and `unzip`. At each start, it unpacks itself into a temporary folder, and removes the folder at the end. To keep the files for the next start, set `RULES_PYTHON_EXTRACT_ROOT` to a folder. |
 | Windows | `my_app.exe` | Keep it together with the other files of the tar.gz. |
+
+### Electron App
+
+```python
+load("//tools/publish/lang:electron_publish_defs.bzl", "electron_app_publish")
+
+electron_app_publish(
+    name = "publish",
+    binary_target = ":my_app",
+    artifact_id = "my-app",
+)
+```
+
+Publishes the zip file of `:my_app_package`, which `electron_app` makes.
 
 ### Library (C++, Rust, Go)
 
@@ -571,6 +607,7 @@ canonical source-rule kind to publish-macro kind:
 |----------------|---------------|------|
 | `cc_binary`, `go_binary`, `rust_binary` | `binary_bundle_publish` | binary |
 | `py_binary` | `python_binary_publish` | binary |
+| `electron_app` | `electron_app_publish` | desktop app |
 | `java_binary` | `java_binary_publish` (fat JAR) | binary |
 | `cc_library`, `go_library`, `rust_library` | `library_archive_publish` | library |
 | `java_library` | `java_publish` | library |

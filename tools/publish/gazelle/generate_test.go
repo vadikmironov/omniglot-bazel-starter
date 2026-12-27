@@ -285,6 +285,17 @@ func TestGenerateRules_Normal_GeneratesBothNoReap(t *testing.T) {
 	assertResult(t, res, []string{"publish", "publish_image"}, nil)
 }
 
+func TestGenerateRules_ElectronApp_NoImage(t *testing.T) {
+	t.Parallel()
+	res := langWithBase().GenerateRules(language.GenerateArgs{
+		File: parseBuild(t, "modules/foo", `electron_app(name = "foo")`), Rel: "modules/foo",
+	})
+	assertResult(t, res, []string{"publish"}, nil)
+	if got := res.Gen[0].Kind(); got != kindElectronAppPublish {
+		t.Errorf("kind: got %q, want %q", got, kindElectronAppPublish)
+	}
+}
+
 func TestGenerateRules_PublishIgnore_ReapsBoth(t *testing.T) {
 	t.Parallel()
 	p := langWithBase()

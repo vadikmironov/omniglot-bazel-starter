@@ -6,10 +6,11 @@ import "github.com/bazelbuild/bazel-gazelle/rule"
 // that define them. Kept as constants because they're referenced from
 // both Kinds()/Loads() (static tables) and GenerateRules() (inference).
 const (
-	loadGeneric = "//tools/publish/lang:generic_publish_defs.bzl"
-	loadPython  = "//tools/publish/lang:python_publish_defs.bzl"
-	loadJava    = "//tools/publish/lang:java_publish_defs.bzl"
-	loadImage   = "//tools/publish/lang:image_publish_defs.bzl"
+	loadGeneric  = "//tools/publish/lang:generic_publish_defs.bzl"
+	loadPython   = "//tools/publish/lang:python_publish_defs.bzl"
+	loadJava     = "//tools/publish/lang:java_publish_defs.bzl"
+	loadElectron = "//tools/publish/lang:electron_publish_defs.bzl"
+	loadImage    = "//tools/publish/lang:image_publish_defs.bzl"
 
 	kindBinaryBundle        = "binary_bundle_publish"
 	kindLibraryArchive      = "library_archive_publish"
@@ -17,6 +18,7 @@ const (
 	kindPythonBinaryPublish = "python_binary_publish"
 	kindJavaPublish         = "java_publish"
 	kindJavaBinaryPublish   = "java_binary_publish"
+	kindElectronAppPublish  = "electron_app_publish"
 	kindImagePublish        = "image_publish"
 )
 
@@ -79,6 +81,13 @@ var publishKinds = map[string]rule.KindInfo{
 			"binary_target": true,
 		},
 	},
+	kindElectronAppPublish: {
+		NonEmptyAttrs: map[string]bool{"binary_target": true},
+		MergeableAttrs: map[string]bool{
+			"artifact_id":   true,
+			"binary_target": true,
+		},
+	},
 	// image_publish: per IMAGE_PUBLISH_SPEC.md "Auto-populated attributes"
 	// table. `base` is intentionally NOT mergeable — it's resolved from
 	// .publish.toml's [image_bases] and the spec calls for new emissions
@@ -112,6 +121,10 @@ var publishLoads = []rule.LoadInfo{
 	{
 		Name:    loadJava,
 		Symbols: []string{kindJavaPublish, kindJavaBinaryPublish},
+	},
+	{
+		Name:    loadElectron,
+		Symbols: []string{kindElectronAppPublish},
 	},
 	{
 		Name:    loadImage,

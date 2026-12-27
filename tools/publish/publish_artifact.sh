@@ -18,8 +18,9 @@
 # Environment variables:
 #   PUBLISH_VERSION          - Version string (required — set by mint or manually)
 #   PUBLISH_MODE             - Publish mode: "dev" or "release" (optional, from mint)
-#   PUBLISH_URL              - Base URL of the package registry (required)
-#   PUBLISH_PLATFORM         - Platform type: "artifactory" (default), "nexus", or "gitea"
+#   PUBLISH_TAG              - Git tag of the version, for GitHub (default: v<version>)
+#   PUBLISH_URL              - Base URL of the package registry (required), or of the GitHub repository
+#   PUBLISH_PLATFORM         - Platform type: "artifactory" (default), "nexus", "gitea", or "github"
 #   PUBLISH_OWNER            - Package owner/namespace (required for Gitea)
 #   PUBLISH_RETRIES          - Max upload attempts (default: 3)
 #   PUBLISH_RETRY_DELAY      - Initial retry delay in seconds (default: 2, doubles each attempt)
@@ -46,6 +47,7 @@ PUBLISH_PLATFORM="${PUBLISH_PLATFORM:-artifactory}"
 PUBLISH_OWNER="${PUBLISH_OWNER:-}"
 DRY_RUN="${DRY_RUN:-}"
 _REPACKAGE_TMPDIR=""
+_UPLOAD_TMPDIR=""
 
 # ---------------------------------------------------------------------------
 # Validation
@@ -57,6 +59,11 @@ fi
 
 if [ "${PUBLISH_PLATFORM}" = "gitea" ] && [ -z "${PUBLISH_OWNER}" ]; then
     echo "ERROR: PUBLISH_OWNER is required for Gitea platform" >&2
+    exit 1
+fi
+
+if [ "${PUBLISH_PLATFORM}" = "github" ] && [ "${PUBLISH_MODE:-}" = "dev" ]; then
+    echo "ERROR: A GitHub release needs a release version. Use mint with --mode release." >&2
     exit 1
 fi
 
@@ -84,16 +91,15 @@ group_to_path() {
     echo "$1" | tr '.' '/'
 }
 
+maven_filename() {
+    echo "${ARTIFACT_ID}-${VERSION}${CLASSIFIER:+-${CLASSIFIER}}.${PACKAGING}"
+}
+
 # Build Maven upload URL based on platform
 maven_url() {
-    local group_path
+    local group_path artifact_filename
     group_path=$(group_to_path "${GROUP_ID}")
-
-    local artifact_filename="${ARTIFACT_ID}-${VERSION}"
-    if [ -n "${CLASSIFIER}" ]; then
-        artifact_filename="${artifact_filename}-${CLASSIFIER}"
-    fi
-    artifact_filename="${artifact_filename}.${PACKAGING}"
+    artifact_filename=$(maven_filename)
 
     case "${PUBLISH_PLATFORM}" in
         artifactory)
@@ -196,7 +202,7 @@ PUBLISH_RETRIES="${PUBLISH_RETRIES:-3}"
 PUBLISH_RETRY_DELAY="${PUBLISH_RETRY_DELAY:-2}"
 
 _CURL_STDERR=$(mktemp)
-trap 'rm -f "${_CURL_STDERR}"; [ -n "${_REPACKAGE_TMPDIR}" ] && rm -rf "${_REPACKAGE_TMPDIR}"' EXIT
+trap 'rm -rf "${_CURL_STDERR}" ${_REPACKAGE_TMPDIR:+"${_REPACKAGE_TMPDIR}"} ${_UPLOAD_TMPDIR:+"${_UPLOAD_TMPDIR}"}' EXIT
 
 # HTTP codes that indicate a transient failure worth retrying.
 _is_retryable() {
@@ -265,10 +271,52 @@ curl_upload_with_retry() {
 # Upload functions
 # ---------------------------------------------------------------------------
 
+# Add the file to the draft of the release, and make the draft if there is none.
+upload_github() {
+    local asset="$1"
+    local tag="${PUBLISH_TAG:-v${VERSION}}"
+
+    echo "Uploading ${asset} to the GitHub release ${tag}"
+    echo "  Repository: ${PUBLISH_URL}"
+    echo "  File: ${FILE_PATH}"
+
+    if [ -n "${DRY_RUN}" ]; then
+        echo "  DRY RUN: would upload ${asset} to the release ${tag} of ${PUBLISH_URL}"
+        return
+    fi
+
+    # GitHub takes the name of the asset from the file.
+    _UPLOAD_TMPDIR=$(mktemp -d)
+    cp "${FILE_PATH}" "${_UPLOAD_TMPDIR}/${asset}"
+
+    local commit release
+    commit=$(git -C "${BUILD_WORKSPACE_DIRECTORY:-.}" rev-parse HEAD)
+    if release=$(gh release view "${tag}" --repo "${PUBLISH_URL}" \
+        --json isDraft,targetCommitish --jq '"\(.isDraft) \(.targetCommitish)"' 2>&1); then
+        if [ "${release}" != "true ${commit}" ]; then
+            echo "ERROR: The release ${tag} is published, or is a draft for another commit than ${commit}" >&2
+            echo "  Release (draft, commit): ${release}" >&2
+            exit 1
+        fi
+        gh release upload "${tag}" "${_UPLOAD_TMPDIR}/${asset}" --repo "${PUBLISH_URL}" --clobber
+    elif [ "${release}" = "release not found" ]; then
+        gh release create "${tag}" "${_UPLOAD_TMPDIR}/${asset}" --repo "${PUBLISH_URL}" \
+            --draft --target "${commit}" --title "${tag}" --notes ""
+    else
+        echo "ERROR: ${release}" >&2
+        exit 1
+    fi
+    echo "  Upload successful. The release ${tag} is a draft: publish it on GitHub."
+}
+
 upload_maven() {
     if [ -z "${GROUP_ID}" ] || [ -z "${ARTIFACT_ID}" ] || [ -z "${PACKAGING}" ]; then
         echo "ERROR: Maven mode requires group_id, artifact_id, and packaging" >&2
         exit 1
+    fi
+    if [ "${PUBLISH_PLATFORM}" = "github" ]; then
+        upload_github "$(maven_filename)"
+        return
     fi
 
     local url
@@ -374,6 +422,10 @@ upload_pypi() {
         echo "ERROR: PyPI mode requires artifact_id (the wheel distribution name)" >&2
         exit 1
     fi
+    if [ "${PUBLISH_PLATFORM}" = "github" ]; then
+        upload_github "${FILENAME}"
+        return
+    fi
 
     echo "Uploading wheel to PyPI repository: ${REPO_NAME}"
     echo "  Platform: ${PUBLISH_PLATFORM}"
@@ -436,6 +488,10 @@ upload_generic() {
     if [ -z "${ARTIFACT_ID}" ]; then
         echo "ERROR: Generic mode requires artifact_id" >&2
         exit 1
+    fi
+    if [ "${PUBLISH_PLATFORM}" = "github" ]; then
+        upload_github "${FILENAME}"
+        return
     fi
 
     local url

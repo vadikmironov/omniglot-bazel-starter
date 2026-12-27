@@ -44,9 +44,10 @@ common --repository_cache=~/.cache/bazel/repo-cache
 ## 2. Uncomment and set your registry URL:
 ##
 # build:publish --//tools/publish:url=https://registry.example.com/artifactory
-# build:publish --//tools/publish:platform=artifactory  # or: nexus, gitea
+# build:publish --//tools/publish:platform=artifactory  # or: nexus, gitea, github
 # build:publish --//tools/publish:owner=myorg
-# build:publish --//tools/publish:maven_repo=libs-release-local
+# build:publish --//tools/publish:maven_release_repo=libs-release-local
+# build:publish --//tools/publish:maven_snapshot_repo=libs-snapshot-local
 # build:publish --//tools/publish:pypi_repo=pypi-local
 # build:publish --//tools/publish:generic_repo=generic-local
 # --- END feature:publish ---

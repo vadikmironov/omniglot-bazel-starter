@@ -10,7 +10,7 @@ An opinionated template for teams standing up a new Bazel monorepo and immediate
 - **Cross-language interop** — working examples of C++ extensions embedded in Python, and Python runtimes bootstrapped from C++
 - **Unified lint / format** pipeline via [`aspect_rules_lint`](https://github.com/aspect-build/rules_lint) — ruff, ty, clippy, clang-tidy, clang-format, PMD, spotbugs, ESLint, rustfmt, gofumpt, Prettier, buildifier
 - **Cross-language profiling** — CPU + memory flamegraphs from tagged bench targets through a hermetic capture → pprof → [inferno](https://github.com/jonhoo/inferno) pipeline, with a Gazelle extension generating the workload targets and an opt-in host-`perf` sampler
-- **Publishing infrastructure** — a Gazelle extension auto-generates `:publish` targets for Maven / PyPI / generic registries (Artifactory, Nexus, Gitea)
+- **Publishing infrastructure** — a Gazelle extension auto-generates `:publish` targets for Maven / PyPI / generic registries (Artifactory, Nexus, Gitea) and GitHub releases
 - **Cross-platform CI** — Linux, macOS arm64, Windows — with [BuildBuddy](https://www.buildbuddy.io/) remote caching
 - **`bzlmod`-first** — `MODULE.bazel` is segmented by language for easy pruning
 - **One-command bootstrap** — scaffold a brand-new repo with only the languages and features you pick via an interactive [`bazel run //tools/bootstrap`](#bootstrapping-a-new-repo)
@@ -361,7 +361,7 @@ Capture is per-language; everything downstream (folded stacks, rendering, the ru
 
 ## Publishing
 
-Artifact publishing is managed by `mint`, a publish orchestrator that handles version resolution via git tags and `.publish.toml`. Supports Artifactory, Nexus, and Gitea registries.
+Artifact publishing is managed by `mint`, a publish orchestrator that handles version resolution via git tags and `.publish.toml`. Supports Artifactory, Nexus, and Gitea registries, and GitHub releases.
 
 ```bash
 # Publish all modules (dev version)
