@@ -18,6 +18,7 @@ from mint.engine import (
     INCLUDE_IMAGES,
     GroupPlan,
     PublishPlan,
+    _run_publish,
     build_plan,
     execute_plan,
     print_plan,
@@ -324,6 +325,15 @@ class TestExecutePlan(unittest.TestCase):
         self.assertEqual(mock_run.call_count, 2)
         mock_run.assert_any_call("//modules/a:publish", "1.0.0.dev1+abc", "dev", cwd=Path(tempfile.gettempdir()))
         mock_run.assert_any_call("//modules/b:publish", "1.0.0.dev1+abc", "dev", cwd=Path(tempfile.gettempdir()))
+
+    def test_build_gets_the_version(self):
+        with patch("mint.engine.subprocess.run") as mock_run, redirect_stdout(io.StringIO()):
+            _run_publish("//modules/a:publish", "1.2.3", "release")
+        self.assertEqual(
+            mock_run.call_args.args[0],
+            ["bazel", "run", "--config=publish", "--stamp", "--embed_label=1.2.3", "//modules/a:publish"],
+        )
+        self.assertEqual(mock_run.call_args.kwargs["env"]["PUBLISH_VERSION"], "1.2.3")
 
     @patch("mint.engine._bazel_target_exists", return_value=True)
     @patch("mint.engine._run_publish")

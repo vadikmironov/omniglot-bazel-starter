@@ -49,6 +49,7 @@ def _publish_config_impl(ctx):
             "PUBLISH_PYPI_REPO_DEFAULT='" + pypi_repo + "'",
             "PUBLISH_DOCKER_REPO_DEFAULT='" + docker_repo + "'",
             "PUBLISH_GENERIC_REPO_DEFAULT='" + generic_repo + "'",
+            "PUBLISH_SYSTEM='" + ctx.attr.system + "'",
             "",
         ]),
     )
@@ -57,6 +58,10 @@ def _publish_config_impl(ctx):
 publish_config = rule(
     implementation = _publish_config_impl,
     attrs = {
+        "system": attr.string(
+            doc = "The system and the CPU that the build is for, such as linux-x86_64.",
+            mandatory = True,
+        ),
         "_url": attr.label(default = "//tools/publish:url"),
         "_docker_url": attr.label(default = "//tools/publish:docker_url"),
         "_platform": attr.label(default = "//tools/publish:platform"),

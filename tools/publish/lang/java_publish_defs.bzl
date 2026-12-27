@@ -40,7 +40,8 @@ def java_binary_publish(
             generic_repo. Fails if nothing is configured.
         classifier: Maven classifier (e.g., "all" to mark as fat JAR), empty
             if none. JVM bytecode is platform-independent so classifier is
-            usually unnecessary.
+            usually unnecessary. If the JAR contains native code, pass None: the
+            classifier is then the system and the CPU that the build is for.
         visibility: Bazel visibility.
     """
 

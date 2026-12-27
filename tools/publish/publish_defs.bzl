@@ -94,6 +94,7 @@ def _wrapper_script_content(
         classifier,
         packaging):
     """Build the content lines for the generated wrapper script."""
+    classifier_word = "\"${PUBLISH_SYSTEM}\"" if classifier == None else "'" + classifier + "'"
     return [
         "#!/usr/bin/env bash",
         "set -euo pipefail",
@@ -132,7 +133,7 @@ def _wrapper_script_content(
         "exec \"${RUNFILES}/_main/tools/publish/publish_artifact.sh\" \\",
         "    '" + mode + "' \"${REPO_NAME}\" \\",
         "    \"${RUNFILES}/" + artifact_runfiles_path + "\" \\",
-        "    '" + group_id + "' '" + artifact_id + "' '" + classifier + "' '" + packaging + "'",
+        "    '" + group_id + "' '" + artifact_id + "' " + classifier_word + " '" + packaging + "'",
     ]
 
 # ---------------------------------------------------------------------------
@@ -164,7 +165,8 @@ def artifactory_upload(
             based on mode and PUBLISH_MODE (snapshot/release for Maven),
             with fallback to generic_repo. Fails if nothing is configured.
         group_id: Maven group ID.
-        classifier: Maven classifier (e.g., "linux-x86_64"), empty if none.
+        classifier: Maven classifier, empty if none. None selects the system
+            and the CPU that the build is for (e.g., "linux-x86_64").
         packaging: File type/extension (e.g., "jar", "zip", "whl").
         visibility: Bazel visibility.
     """
@@ -177,7 +179,8 @@ def artifactory_upload(
         _validate_no_single_quotes(repo_name, "repo_name")
     _validate_no_single_quotes(artifact_id, "artifact_id")
     _validate_no_single_quotes(group_id, "group_id")
-    _validate_no_single_quotes(classifier, "classifier")
+    if classifier:
+        _validate_no_single_quotes(classifier, "classifier")
     _validate_no_single_quotes(packaging, "packaging")
 
     script_content = _wrapper_script_content(
