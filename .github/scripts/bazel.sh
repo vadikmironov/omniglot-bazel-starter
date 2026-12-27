@@ -7,7 +7,6 @@
 # Environment:
 #   BUILDBUDDY_API_KEY   empty (fork PRs get no secrets) = never use the cache
 #   BAZEL_CACHE_CONFIG   config that turns the cache on; default remote-cache
-#   BAZEL_STARTUP_OPTS   startup options, e.g. --output_base=C:/bazel_build
 #
 # No Bazel 9 flag keeps a build going when the cache cannot be reached:
 # --remote_local_fallback and the circuit breaker both still exit 34. So the
@@ -18,23 +17,17 @@ set -uo pipefail
 
 command="$1"
 shift
-read -r -a startup <<<"${BAZEL_STARTUP_OPTS:-}"
-
-# ${a[@]+...}: bash 3.2 (still /bin/bash on macOS) treats an empty array as unset.
-run_bazel() {
-  bazel ${startup[@]+"${startup[@]}"} "$@"
-}
 
 if [ -z "${BUILDBUDDY_API_KEY:-}" ]; then
   echo "Remote cache disabled (no API key available)"
-  run_bazel "$command" "$@"
+  bazel "$command" "$@"
   exit $?
 fi
 
 echo "Remote cache enabled"
 # The cache flags go straight after the command: `bazel run` hands anything
 # after the target to the program it runs.
-run_bazel "$command" \
+bazel "$command" \
   --config="${BAZEL_CACHE_CONFIG:-remote-cache}" \
   --remote_header=x-buildbuddy-api-key="$BUILDBUDDY_API_KEY" \
   "$@"
@@ -46,4 +39,4 @@ case "$status" in
 esac
 
 echo "::warning title=Remote cache unavailable::bazel $command exited $status, a remote cache or build event failure. Retrying once without the remote cache."
-run_bazel "$command" "$@"
+bazel "$command" "$@"

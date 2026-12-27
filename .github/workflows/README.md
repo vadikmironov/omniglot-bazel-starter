@@ -20,10 +20,11 @@ PR `ci-full-matrix` to run tiers 0 to 2 on it.
 
 ## Platform scope
 
-Linux and macOS build and test `//...`. Windows is scoped to `//modules/...` and
-the JavaScript tools (`//tools/electron/...`, `//tools/js/...`): the rest of
-`//tools/...` resolves clang-tidy, clang-format and
-llvm-symbolizer from `//tools/cpp/llvm`, which is not set up for Windows,
+One matrix job, `build` in `ci.yml`, covers all platforms and compilation modes.
+Linux and macOS build and test `//...`. Windows is scoped to `//modules/...`, the
+JavaScript tools (`//tools/electron/...`, `//tools/js/...`) and
+`//tools/publish/...`: the rest of `//tools/...` resolves clang-tidy, clang-format
+and llvm-symbolizer from `//tools/cpp/llvm`, which is not set up for Windows,
 so C++/Java lint and format are Linux/macOS only.
 
 Two further exclusions on Windows:

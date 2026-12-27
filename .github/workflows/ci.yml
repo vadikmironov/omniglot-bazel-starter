@@ -19,17 +19,16 @@ concurrency:
 # hermetic Clang and hermetic GCC toolchains on Linux and hermetic Clang on macOS,
 # plus the lint phase (clang-tidy under Clang and GCC, GCC -fanalyzer,
 # PMD/SpotBugs/ruff/mypy, and the gazelle/publish/mint drift gates). Windows
-# builds and tests //modules/... and the JavaScript tools with the MSVC toolchain
-# — see build-windows.
+# builds and tests //modules/..., the JavaScript tools and the publish tools with
+# the MSVC toolchain — see build.
 #
 # Tiers
 # -----
 #   0  preflight   buildifier + format, split out so a slip reports in minutes
 #                  rather than after the ~12-minute lint job
-#   1  build-*     the four platforms at fastbuild, plus lint and coverage
-#   2  build-modes the same four under -c dbg and -c opt, post-merge by default:
-#                  the code already passed tier 1 as a PR, and one run maps to
-#                  one squashed commit so failures stay attributable
+#   1  build       each platform at fastbuild, plus lint and coverage
+#   2  build       the same platforms, without Intel Macs, under -c dbg and
+#                  -c opt, post-merge by default
 #   3  (weekly.yml) remote toolchains and profiling — things that rot from
 #                  upstream change rather than from our commits
 
@@ -50,7 +49,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
+    - uses: ./.github/actions/setup_bazel
     # Cheapest first: buildifier needs no toolchain download, so a Starlark
     # formatting slip reports before the LLVM fetch that format.check triggers.
     - name: Run buildifier check
@@ -58,63 +57,72 @@ jobs:
     - name: Run formatter check
       run: bash .github/scripts/bazel.sh run //tools/format:format.check
 
-  # Linux/Clang leg: build + test. Independent of the lint job (no `needs:`) so
-  # build/test feedback isn't gated on lint.
-  build-linux-clang:
-    runs-on: ubuntu-latest
-    name: Build & test (Linux x64, hermetic Clang)
-    permissions:
-      contents: read
-
-    steps:
-    - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
-    - uses: ./.github/actions/bazel_test
-      with:
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
-
-  # Linux build + test under the hermetic GCC toolchain (compiler-portability leg).
-  # Both blockers that kept this disabled are patched in cpp_segment.MODULE.bazel:
-  # the pkg-config glib build under GCC 15, and external_include_paths being a
-  # no-op on this toolchain.
-  build-linux-gcc:
-    runs-on: ubuntu-latest
-    name: Build & test (Linux x64, hermetic GCC)
-    permissions:
-      contents: read
-
-    steps:
-    - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
-    - name: Build and test with hermetic GCC
-      uses: ./.github/actions/bazel_test
-      with:
-        bazel_config: gcc_hermetic
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
-
-  # macOS build + test (default hermetic Clang). There is no macOS/GCC leg — the
-  # hermetic GCC toolchain (f0rmiga/gcc-toolchain) is Linux-only.
-  build-macos:
+  # Tiers 1 and 2: build and test on each platform. The compilation modes run
+  # post-merge only: the code has already passed fastbuild as a PR, so gating a
+  # PR on them would buy little and cost a lot. On push to main each run maps to
+  # exactly one squashed commit, so a failure is attributable without bisecting.
+  # workflow_dispatch is kept so a risky branch can be checked first.
+  #
+  # These modes are not cosmetic: opt is where UB the optimiser exposes and
+  # -Wmaybe-uninitialized show up, and dbg is where assertions stay live and
+  # libraries pick up debug-postfixed names. A cmake() output name that only
+  # differs under -c dbg went unnoticed for months for want of this.
+  build:
+    name: Build & test (${{ matrix.name }}${{ matrix.mode && format(', -c {0}', matrix.mode) }})
     runs-on: ${{ matrix.os }}
-    name: Build & test (${{ matrix.name }}, hermetic Clang)
     permissions:
       contents: read
 
     strategy:
       fail-fast: false
       matrix:
+        platform: [linux-clang, linux-gcc, macos-arm64, macos-x64, windows-x64, windows-arm64]
+        # The empty mode is fastbuild.
+        mode: >-
+          ${{ fromJSON((github.event_name != 'pull_request' ||
+          contains(github.event.pull_request.labels.*.name, 'ci-full-matrix'))
+          && '["", "dbg", "opt"]' || '[""]') }}
+        exclude:
+          - platform: macos-x64
+            mode: dbg
+          - platform: macos-x64
+            mode: opt
         include:
-          - name: macOS ARM64
+          - platform: linux-clang
+            name: Linux x64, hermetic Clang
+            os: ubuntu-latest
+          - platform: linux-gcc
+            name: Linux x64, hermetic GCC
+            os: ubuntu-latest
+            bazel_config: gcc_hermetic
+          # No GCC on macOS: the hermetic GCC toolchain is Linux only.
+          - platform: macos-arm64
+            name: macOS ARM64, hermetic Clang
             os: macos-latest
-          - name: macOS x64
+          - platform: macos-x64
+            name: macOS x64, hermetic Clang
             os: macos-15-intel
+          # Not //...: the rest of //tools/... resolves clang-tidy, clang-format
+          # and llvm-symbolizer from //tools/cpp/llvm, which has no Windows entry.
+          - platform: windows-x64
+            name: Windows x64
+            os: windows-latest
+            targets: &windows_targets //modules/... //tools/electron/... //tools/js/... //tools/publish/...
+          # The runner label is free for public repositories only.
+          - platform: windows-arm64
+            name: Windows ARM64
+            os: windows-11-arm
+            targets: *windows_targets
 
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_macos
+    - uses: ./.github/actions/setup_bazel
     - uses: ./.github/actions/bazel_test
       with:
         buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
+        bazel_config: ${{ matrix.bazel_config }}
+        compilation_mode: ${{ matrix.mode }}
+        targets: ${{ matrix.targets || '//...' }}
 
   # The lint phase: formatting, the linter aspects (clang-tidy / clippy / PMD /
   # SpotBugs / ruff / mypy), GCC -fanalyzer static analysis, and the gazelle /
@@ -130,7 +138,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
+    - uses: ./.github/actions/setup_bazel
     - name: Check MODULE.bazel.lock up-to-date
       # Fails when a *.MODULE.bazel bump merged without regenerating the lock,
       # which otherwise lands in whichever branch next runs Bazel. `mod deps`
@@ -194,83 +202,6 @@ jobs:
       # drift gate above can't see.
       run: bash .github/scripts/bazel.sh run //tools/publish:mint -- --mode dev --include-pub-targets all --dry-run
 
-  # Tier 2 — the same matrix as tier 1 under -c dbg and -c opt.
-  #
-  # Post-merge only: the code has already passed tier 1 as a PR, so gating a PR
-  # on eight more jobs would buy little and cost a lot. On push to main each run
-  # maps to exactly one squashed commit, so a failure is attributable without
-  # bisecting. workflow_dispatch is kept so a risky branch can be checked first.
-  #
-  # These modes are not cosmetic: opt is where UB the optimiser exposes and
-  # -Wmaybe-uninitialized show up, and dbg is where assertions stay live and
-  # libraries pick up debug-postfixed names. A cmake() output name that only
-  # differs under -c dbg went unnoticed for months for want of this.
-  build-modes:
-    if: >-
-      github.event_name != 'pull_request' ||
-      contains(github.event.pull_request.labels.*.name, 'ci-full-matrix')
-    name: Build & test (${{ matrix.name }}, -c ${{ matrix.mode }})
-    runs-on: ${{ matrix.os }}
-    permissions:
-      contents: read
-
-    strategy:
-      fail-fast: false
-      matrix:
-        mode: [dbg, opt]
-        platform: [linux-clang, linux-gcc, macos, windows, windows-arm64]
-        include:
-          - platform: linux-clang
-            name: Linux x64, hermetic Clang
-            os: ubuntu-latest
-            setup: linux
-          - platform: linux-gcc
-            name: Linux x64, hermetic GCC
-            os: ubuntu-latest
-            setup: linux
-            bazel_config: gcc_hermetic
-          - platform: macos
-            name: macOS ARM64, hermetic Clang
-            os: macos-latest
-            setup: macos
-          # Same scoping as tier 1, and for the same reasons: the rest of
-          # //tools/... needs //tools/cpp/llvm, which is not set up for Windows,
-          # and the profiling workloads need gperftools and memray, which are
-          # Linux/macOS only.
-          - platform: windows
-            name: Windows x64
-            os: windows-latest
-            setup: windows
-            targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
-            exclude_tags: profiling-cpu,profiling-mem
-            startup_opts: --output_base=C:/bazel_build
-          - platform: windows-arm64
-            name: Windows ARM64
-            os: windows-11-arm
-            setup: windows
-            targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
-            exclude_tags: profiling-cpu,profiling-mem
-            startup_opts: --output_base=C:/bazel_build
-
-    steps:
-    - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
-      if: matrix.setup == 'linux'
-    - uses: ./.github/actions/setup_macos
-      if: matrix.setup == 'macos'
-    - uses: ./.github/actions/setup_windows
-      if: matrix.setup == 'windows'
-      with:
-        bazel_startup_opts: ${{ matrix.startup_opts }}
-    - uses: ./.github/actions/bazel_test
-      with:
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
-        bazel_startup_opts: ${{ matrix.startup_opts }}
-        bazel_config: ${{ matrix.bazel_config }}
-        targets: ${{ matrix.targets || '//...' }}
-        exclude_tags: ${{ matrix.exclude_tags }}
-        compilation_mode: ${{ matrix.mode }}
-
   # Code coverage: builds the merged LCOV across all languages, renders it to HTML
   # with the hermetic lcov genhtml, uploads it as a workflow artifact, and posts
   # the overall line coverage on pull requests — with a delta against the latest
@@ -290,7 +221,7 @@ jobs:
 
     steps:
     - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_linux
+    - uses: ./.github/actions/setup_bazel
     - name: Collect coverage
       # Inherits `test --test_tag_filters=-lint` from .bazelrc (coverage extends
       # the test command), so lint_test rules are excluded. Uses remote-cache
@@ -387,59 +318,3 @@ jobs:
     - name: Deploy to GitHub Pages
       id: deployment
       uses: actions/deploy-pages@v5
-
-  # Windows leg: build + test the language modules on the auto-configured MSVC
-  # toolchain (.bazelrc build:windows).
-  #
-  # Scoped to //modules/..., the JavaScript tools (//tools/electron/...,
-  # //tools/js/...) and //tools/publish/..., because the rest of //tools/...
-  # resolves clang-tidy, clang-format and llvm-symbolizer from
-  # //tools/cpp/llvm, which has no Windows entry. Profiling workloads are
-  # excluded by tag: gperftools and memray are Linux/macOS only.
-  build-windows:
-    runs-on: windows-latest
-    name: Build & test (Windows x64)
-    permissions:
-      contents: read
-
-    env:
-      # Use shorter output_base to avoid Windows MAX_PATH (260 char) limit
-      # See: https://github.com/bazelbuild/rules_rust/issues/1946
-      BAZEL_STARTUP_OPTS: "--output_base=C:/bazel_build"
-
-    steps:
-    - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_windows
-      with:
-        bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-    - uses: ./.github/actions/bazel_test
-      with:
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
-        bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-        targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
-        exclude_tags: profiling-cpu,profiling-mem
-
-  # Windows on arm64, same scope and same reasons as the x64 job above. The
-  # runner label is free for public repositories only.
-  build-windows-arm64:
-    runs-on: windows-11-arm
-    name: Build & test (Windows ARM64)
-    permissions:
-      contents: read
-
-    env:
-      # Use shorter output_base to avoid Windows MAX_PATH (260 char) limit
-      # See: https://github.com/bazelbuild/rules_rust/issues/1946
-      BAZEL_STARTUP_OPTS: "--output_base=C:/bazel_build"
-
-    steps:
-    - uses: actions/checkout@v7
-    - uses: ./.github/actions/setup_windows
-      with:
-        bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-    - uses: ./.github/actions/bazel_test
-      with:
-        buildbuddy_api_key: ${{ secrets.BUILDBUDDY_API_KEY }}
-        bazel_startup_opts: ${{ env.BAZEL_STARTUP_OPTS }}
-        targets: //modules/... //tools/electron/... //tools/js/... //tools/publish/...
-        exclude_tags: profiling-cpu,profiling-mem
