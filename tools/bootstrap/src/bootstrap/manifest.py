@@ -421,7 +421,7 @@ def file_fingerprint(path: Path) -> str | None:
     """What the inventory records for *path*: ``sha256:<hex>`` of a file's
     bytes, ``symlink:<target>`` for a symlink, None when it is neither."""
     if path.is_symlink():
-        return f"symlink:{path.readlink()}"
+        return f"symlink:{path.readlink().as_posix()}"
     if not path.is_file():
         return None
     return f"sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"

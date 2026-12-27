@@ -9,6 +9,7 @@ import contextlib
 import hashlib
 import io
 import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -1164,10 +1165,12 @@ class TestBootstrapMarker(_ScaffoldHarness):
         listed path that is not on disk is left out."""
         target = self._fresh_target()
         (target / "tools").mkdir()
-        (target / "tools" / "a.txt").write_text("alpha\n")
-        (target / 'odd "name".txt').write_text("quoted\n")
+        (target / "tools" / "a.txt").write_bytes(b"alpha\n")
+        # Windows does not permit a quote in a file name.
+        odd = "odd name.txt" if os.name == "nt" else 'odd "name".txt'
+        (target / odd).write_bytes(b"quoted\n")
         (target / "link").symlink_to("tools/a.txt")
-        rels = ["tools/a.txt", 'odd "name".txt', "link", "never/written.txt"]
+        rels = ["tools/a.txt", odd, "link", "never/written.txt"]
         write_bootstrap_marker(target, "modules", {"python"}, set(), files=rels)
 
         inventory = read_bootstrap_inventory(target)
@@ -1175,7 +1178,7 @@ class TestBootstrapMarker(_ScaffoldHarness):
             inventory,
             {
                 "tools/a.txt": "sha256:" + hashlib.sha256(b"alpha\n").hexdigest(),
-                'odd "name".txt': "sha256:" + hashlib.sha256(b"quoted\n").hexdigest(),
+                odd: "sha256:" + hashlib.sha256(b"quoted\n").hexdigest(),
                 "link": "symlink:tools/a.txt",
             },
         )

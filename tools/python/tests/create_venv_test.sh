@@ -13,7 +13,7 @@ export UV_CACHE_DIR="${TEST_TMPDIR}/uv-cache"
 export UV_OFFLINE=1
 
 project="${BUILD_WORKSPACE_DIRECTORY}/tools/python"
-python="${BUILD_WORKSPACE_DIRECTORY}/.venv/bin/python"
+venv="${BUILD_WORKSPACE_DIRECTORY}/.venv"
 
 mkdir -p "${project}"
 cat >"${project}/pyproject.toml" <<'TOML'
@@ -35,10 +35,12 @@ TOML
 # The second run refreshes the venv of the first run.
 for run in 1 2; do
     "$1"
+    python="${venv}/bin/python"
+    [[ -d "${venv}/bin" ]] || python="${venv}/Scripts/python.exe"
     "${python}" -c "import ssl, venv" || fail "run ${run}: the interpreter does not work"
     for cached in ../*/bin/python3*; do
         [[ ! "${python}" -ef "${cached}" ]] || fail "run ${run}: the venv links to ${cached}"
     done
-    packages="$(find "${BUILD_WORKSPACE_DIRECTORY}/.venv" -name BUILD -o -name BUILD.bazel)"
+    packages="$(find "${venv}" -name BUILD -o -name BUILD.bazel)"
     [[ -z "${packages}" ]] || fail "run ${run}: Bazel packages in the venv: ${packages}"
 done

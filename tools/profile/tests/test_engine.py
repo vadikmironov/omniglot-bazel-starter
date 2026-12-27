@@ -50,7 +50,7 @@ class BenchArgsTest(unittest.TestCase):
         self.assertEqual(args[args.index("-i") + 1], "1")
         self.assertEqual(args[args.index("-r") + 1], "5s", "default profile length")
         self.assertIn("-prof", args)
-        self.assertIn("jfr:dir=/tmp/jfr", args)
+        self.assertIn(f"jfr:dir={Path('/tmp/jfr')}", args)
         self.assertEqual(engine._jmh_args(Path("/tmp/jfr"), 9)[args.index("-r") + 1], "9s")
 
     def test_jmh_measure_run_warms_up_and_repeats(self) -> None:

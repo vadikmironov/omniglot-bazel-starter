@@ -15,5 +15,9 @@ sh_test(
         "testdata/sample.lcov",
         "@lcov//:genhtml",
     ],
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
     deps = ["@rules_shell//shell/runfiles"],
 )

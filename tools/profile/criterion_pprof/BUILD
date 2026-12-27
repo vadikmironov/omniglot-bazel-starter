@@ -23,6 +23,11 @@ load("//tools/lint:linters.bzl", "clippy_test")
 rust_library(
     name = "criterion_pprof",
     srcs = ["criterion_pprof.rs"],
+    # pprof uses the signals of Unix.
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
     visibility = ["//visibility:public"],
     deps = [
         "@crates//criterion",

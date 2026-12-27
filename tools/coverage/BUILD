@@ -11,6 +11,11 @@ sh_binary(
     srcs = ["report.sh"],
     args = ["$(rlocationpath @lcov//:genhtml)"],
     data = ["@lcov//:genhtml"],
+    # On Windows, genhtml reads no data from the report.
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
     visibility = ["//visibility:public"],
     deps = ["@rules_shell//shell/runfiles"],
 )

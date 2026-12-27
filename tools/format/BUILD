@@ -144,6 +144,8 @@ format_multirun(
     rust = "@rules_rust//tools/upstream_wrapper:rustfmt",
     # --- END lang:rust ---
     # --- BEGIN lang:core ---
+    # //... must also build on Windows ARM64, which some formatters do not support.
+    tags = ["manual"],
     visibility = ["//visibility:public"],
 )
 # --- END lang:core ---

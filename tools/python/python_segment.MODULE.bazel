@@ -73,3 +73,12 @@ use_repo(host_python, "host_python_repo", "host_python_toolchain")
 #
 uv = use_extension("@rules_python//python/uv:uv.bzl", "uv", dev_dependency = True)
 uv.configure()
+
+# rules_python does not list this platform.
+uv.default(
+    compatible_with = [
+        "@platforms//os:windows",
+        "@platforms//cpu:aarch64",
+    ],
+    platform = "aarch64-pc-windows-msvc",
+)

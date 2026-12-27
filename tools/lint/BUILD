@@ -50,6 +50,8 @@ native_binary(
     ),
     # One LLVM program does the work of each tool: its name selects the tool.
     out = "clang-tidy",
+    # //... must also build on Windows, where clang-tidy.exe is missing.
+    tags = ["manual"],
 )
 # --- END lang:cpp ---
 

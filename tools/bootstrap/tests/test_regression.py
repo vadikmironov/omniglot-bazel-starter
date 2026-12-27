@@ -196,14 +196,14 @@ class TestExportedFilesShipped(unittest.TestCase):
         build_files = [f for f in (*resolved.composite, *resolved.copy) if Path(f).name in ("BUILD", "BUILD.bazel")]
         for build in build_files:
             content = filter_sections(
-                (self.source_root / build).read_text(),
+                (self.source_root / build).read_text(encoding="utf-8"),
                 EXPECTED_LANGUAGES,
                 all_features,
                 filename=build,
             )
             package = Path(build).parent
             for name in _exported_filenames(content):
-                rel = name if package == Path(".") else f"{package}/{name}"
+                rel = name if package == Path(".") else f"{package.as_posix()}/{name}"
                 self.assertTrue(
                     is_shipped(rel),
                     f"{build} exports '{name}' but {rel} is not shipped — add it to the manifest",
@@ -232,7 +232,7 @@ class TestMarkerIntegrity(unittest.TestCase):
         section-free case: composite only for its user-managed region.
         """
         for f in self.manifest.composite_files:
-            content = (self.source_root / f).read_text()
+            content = (self.source_root / f).read_text(encoding="utf-8")
             begins = _BEGIN_RE.findall(content)
             ends = _END_RE.findall(content)
             if begins or ends:
@@ -247,7 +247,7 @@ class TestMarkerIntegrity(unittest.TestCase):
     def test_markers_balanced(self) -> None:
         """Every BEGIN has a matching END with the same tag."""
         for f in self.manifest.composite_files:
-            content = (self.source_root / f).read_text()
+            content = (self.source_root / f).read_text(encoding="utf-8")
             begins = _BEGIN_RE.findall(content)
             ends = _END_RE.findall(content)
             self.assertEqual(
@@ -260,7 +260,7 @@ class TestMarkerIntegrity(unittest.TestCase):
         """Every lang:X tag in markers references a known language or 'core'."""
         known = EXPECTED_LANGUAGES | {"core"}
         for f in self.manifest.composite_files:
-            content = (self.source_root / f).read_text()
+            content = (self.source_root / f).read_text(encoding="utf-8")
             for tag in _BEGIN_RE.findall(content):
                 if tag == "exclude" or tag.startswith("feature:"):
                     continue
@@ -308,7 +308,9 @@ class TestGeneratorLabelsShipped(unittest.TestCase):
         self.assertTrue(generators, "no gazelle generators found")
         for generator in generators:
             rel = generator.relative_to(self.source_root).as_posix()
-            content = filter_sections(generator.read_text(), EXPECTED_LANGUAGES, all_features, filename=rel)
+            content = filter_sections(
+                generator.read_text(encoding="utf-8"), EXPECTED_LANGUAGES, all_features, filename=rel
+            )
             for label in sorted(set(_LABEL_RE.findall(content))):
                 package, _, target = label[2:].partition(":")
                 build = next(
@@ -354,7 +356,7 @@ class TestProfilingRunnerTestsFilterWithIt(unittest.TestCase):
     SELECTIONS = [{"rust", "go", "python"} | extra for extra in ({"cpp"}, {"java"}, set(), {"cpp", "java"})]
 
     def _filtered(self, rel: str, languages: set[str]) -> str:
-        content = (self.source_root / rel).read_text()
+        content = (self.source_root / rel).read_text(encoding="utf-8")
         return filter_sections(content, languages, {"profiling"}, filename=rel)
 
     def test_the_test_uses_only_helpers_the_engine_keeps(self) -> None:
@@ -417,7 +419,7 @@ class TestKeyCompositeFiles(unittest.TestCase):
         cls.source_root = _find_source_root()
 
     def _read(self, rel_path: str) -> str:
-        return (self.source_root / rel_path).read_text()
+        return (self.source_root / rel_path).read_text(encoding="utf-8")
 
     def test_module_bazel_has_all_language_includes(self) -> None:
         content = self._read("MODULE.bazel")
@@ -533,7 +535,7 @@ class TestCliHasNoLanguageListOfItsOwn(unittest.TestCase):
     def test_cli_names_no_language_key(self) -> None:
         source_root = _find_source_root()
         manifest = load_manifest(source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
-        cli = (source_root / "tools" / "bootstrap" / "src" / "bootstrap" / "cli.py").read_text()
+        cli = (source_root / "tools" / "bootstrap" / "src" / "bootstrap" / "cli.py").read_text(encoding="utf-8")
         for key in manifest.languages:
             self.assertNotRegex(cli, rf"""["']{key}["']""", f"cli.py names the language key '{key}'")
 
@@ -550,7 +552,7 @@ class TestLockRefreshMatchesReadme(unittest.TestCase):
         cls.manifest = load_manifest(cls.source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
 
     def _template(self) -> str:
-        return (self.source_root / "tools" / "bootstrap" / "templates" / "README.md").read_text()
+        return (self.source_root / "tools" / "bootstrap" / "templates" / "README.md").read_text(encoding="utf-8")
 
     def test_each_refresh_command_is_in_the_section_of_its_language(self) -> None:
         template = self._template()
@@ -645,7 +647,7 @@ class TestModuleLockIsRefreshedLast(unittest.TestCase):
         self.assertEqual(commands, [self.UPDATE])
 
     def test_the_cli_runs_it_after_every_other_bazel_step(self) -> None:
-        cli = (_find_source_root() / "tools" / "bootstrap" / "src" / "bootstrap" / "cli.py").read_text()
+        cli = (_find_source_root() / "tools" / "bootstrap" / "src" / "bootstrap" / "cli.py").read_text(encoding="utf-8")
         calls = [
             "refresh_lock_files(",
             "run_feature_finalizers(",
@@ -670,7 +672,7 @@ class TestNpmStarterPackages(unittest.TestCase):
 
     def test_each_listed_package_is_in_the_starters_file(self) -> None:
         for rel, names in self.manifest.npm_starter_packages.items():
-            data = json.loads((self.source_root / rel).read_text())
+            data = json.loads((self.source_root / rel).read_text(encoding="utf-8"))
             have = {name for section in ("dependencies", "devDependencies") for name in data.get(section, {})}
             self.assertTrue(set(names) <= have, f"{rel} lacks {sorted(set(names) - have)}")
 
@@ -705,7 +707,7 @@ class TestReadmeTemplate(unittest.TestCase):
     def test_template_lang_feature_markers_balanced(self) -> None:
         """Every #-style lang/feature BEGIN has a matching END (HTML user-managed
         markers are matched separately and are exempt from this check)."""
-        content = self._template_path().read_text()
+        content = self._template_path().read_text(encoding="utf-8")
         begins = _BEGIN_RE.findall(content)
         ends = _END_RE.findall(content)
         self.assertEqual(sorted(begins), sorted(ends), "README template has unbalanced lang/feature markers")
@@ -714,7 +716,7 @@ class TestReadmeTemplate(unittest.TestCase):
         """filter_sections accepts the template for the extreme selections (no
         nested/mismatched markers) and never leaves a lang/feature marker behind,
         while the user-managed region always survives."""
-        content = self._template_path().read_text()
+        content = self._template_path().read_text(encoding="utf-8")
         manifest = load_manifest(self.source_root / "tools" / "bootstrap" / "bootstrap_manifest.toml")
         all_langs = EXPECTED_LANGUAGES
         all_feats = set(manifest.features)
@@ -730,7 +732,7 @@ class TestReadmeTemplate(unittest.TestCase):
 
     def test_template_sections_follow_the_selection(self) -> None:
         """The js and electron sections show only for their owner."""
-        content = self._template_path().read_text()
+        content = self._template_path().read_text(encoding="utf-8")
         cases = [
             (set(), set(), False, False),
             ({"js"}, set(), True, False),
@@ -743,7 +745,7 @@ class TestReadmeTemplate(unittest.TestCase):
             self.assertEqual("### Electron" in rendered, electron, f"electron section for {langs} {feats}")
 
     def test_template_eslint_text_needs_lint_and_js(self) -> None:
-        content = self._template_path().read_text()
+        content = self._template_path().read_text(encoding="utf-8")
         cases = [({"js", "go"}, {"lint"}, True), ({"js"}, set(), False), ({"go"}, {"lint"}, False)]
         for langs, feats, expected in cases:
             rendered = filter_sections(content, langs, feats, filename="README.md")
@@ -760,7 +762,7 @@ class TestRenovateFindsTheLlvmRelease(unittest.TestCase):
     def test_one_match_string_finds_the_default_release(self) -> None:
         root = _find_source_root()
         segment = "tools/cpp/llvm_segment.MODULE.bazel"
-        config = json.loads((root / "renovate.json").read_text())
+        config = json.loads((root / "renovate.json").read_text(encoding="utf-8"))
         managers = [m for m in config["customManagers"] if m["depNameTemplate"] == "llvm/llvm-project"]
         self.assertEqual(len(managers), 1)
         (manager,) = managers
@@ -770,7 +772,7 @@ class TestRenovateFindsTheLlvmRelease(unittest.TestCase):
 
         # Renovate names a group (?<name>...), and Python (?P<name>...).
         patterns = [pattern.replace("(?<", "(?P<") for pattern in manager["matchStrings"]]
-        text = (root / segment).read_text()
+        text = (root / segment).read_text(encoding="utf-8")
         found = [match["currentValue"] for pattern in patterns for match in re.finditer(pattern, text)]
         self.assertEqual(len(found), 1, f"{segment}: the match strings found {found}")
         # The default entry, not the one of a platform that is held back.
