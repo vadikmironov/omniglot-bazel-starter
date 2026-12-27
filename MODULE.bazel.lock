@@ -1225,12 +1225,24 @@
     "@@rules_python+//python/uv:uv.bzl%uv": {
       "general": {
         "bzlTransitiveDigest": "TQ5cO+kiLTnfLGozK8X9jYOQc1KfhD6X7MxYkZ/yi/A=",
-        "usagesDigest": "RCRP0MOgvbiXTw4VU4T2UvYlktCofvac5KBxMemYaho=",
+        "usagesDigest": "B5p2TnDoO7VmS1Kw29Ebt9R92+K84XrfJbxCyvQ9aCo=",
         "recordedInputs": [
+          "REPO_MAPPING:,platforms platforms",
           "REPO_MAPPING:rules_python+,bazel_tools bazel_tools",
           "REPO_MAPPING:rules_python+,platforms platforms"
         ],
         "generatedRepoSpecs": {
+          "uv_0_13_5_aarch64_pc_windows_msvc": {
+            "repoRuleId": "@@rules_python+//python/uv/private:uv_repository.bzl%uv_repository",
+            "attributes": {
+              "version": "0.13.5",
+              "platform": "aarch64-pc-windows-msvc",
+              "urls": [
+                "https://releases.astral.sh/github/uv/releases/download/0.13.5/uv-aarch64-pc-windows-msvc.zip"
+              ],
+              "sha256": "09f47edf90726084a70f9426f6e3ca4f46e9bf7cbf23b1716ec64d60b055fae3"
+            }
+          },
           "uv_0_13_5_aarch64_apple_darwin": {
             "repoRuleId": "@@rules_python+//python/uv/private:uv_repository.bzl%uv_repository",
             "attributes": {
@@ -1313,6 +1325,7 @@
             "attributes": {
               "toolchain_type": "'@@rules_python+//python/uv:uv_toolchain_type'",
               "toolchain_names": [
+                "0_13_5_aarch64_pc_windows_msvc",
                 "0_13_5_aarch64_apple_darwin",
                 "0_13_5_aarch64_unknown_linux_gnu",
                 "0_13_5_powerpc64le_unknown_linux_gnu",
@@ -1322,6 +1335,7 @@
                 "0_13_5_x86_64_unknown_linux_gnu"
               ],
               "toolchain_implementations": {
+                "0_13_5_aarch64_pc_windows_msvc": "@uv_0_13_5_aarch64_pc_windows_msvc//:uv_toolchain",
                 "0_13_5_aarch64_apple_darwin": "@uv_0_13_5_aarch64_apple_darwin//:uv_toolchain",
                 "0_13_5_aarch64_unknown_linux_gnu": "@uv_0_13_5_aarch64_unknown_linux_gnu//:uv_toolchain",
                 "0_13_5_powerpc64le_unknown_linux_gnu": "@uv_0_13_5_powerpc64le_unknown_linux_gnu//:uv_toolchain",
@@ -1331,6 +1345,10 @@
                 "0_13_5_x86_64_unknown_linux_gnu": "@uv_0_13_5_x86_64_unknown_linux_gnu//:uv_toolchain"
               },
               "toolchain_compatible_with": {
+                "0_13_5_aarch64_pc_windows_msvc": [
+                  "'@@platforms//os:windows'",
+                  "'@@platforms//cpu:aarch64'"
+                ],
                 "0_13_5_aarch64_apple_darwin": [
                   "'@@platforms//os:macos'",
                   "'@@platforms//cpu:aarch64'"

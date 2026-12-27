@@ -30,6 +30,9 @@ Windows, these are:
 - `//modules/go_app_with_cgo_dep` — cgo parses GCC-style compiler diagnostics, so
   rules_go does not accept `msvc-cl`
 
+The formatters and `//tools/lint:clang_tidy` are `manual`, because some of them have
+no Windows program. The preflight and lint jobs run them.
+
 One exclusion on Windows is by tag, in `bazel_test`: the profiling workloads.
 gperftools has no Windows build and memray ships no Windows wheels.
 

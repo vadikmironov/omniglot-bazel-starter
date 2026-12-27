@@ -53,6 +53,7 @@ buildifier(
 alias(
     name = "format",
     actual = "//tools/format",
+    tags = ["manual"],
 )
 # --- END lang:core ---
 

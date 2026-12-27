@@ -23,12 +23,8 @@ if [[ "{{copy_interpreter}}" == "true" ]]; then
     root="${bin%/bin}"
     base="${venv}/base"
     rm -rf "${base}"
-    # Git Bash copies a link of Windows only as the file that it points to.
-    if [[ -f "${root}/python.exe" ]]; then
-        cp -RL "${root}" "${base}"
-    else
-        cp -R "${root}" "${base}"
-    fi
+    # Not cp: the cp of Git Bash cannot copy the link python -> python.exe.
+    "${python}" -I -c 'import os, shutil, sys; shutil.copytree(*sys.argv[1:], symlinks=os.name != "nt")' "${root}" "${base}"
     rm -f "${base}/BUILD.bazel" "${base}/REPO.bazel"
     "${uv}" venv \
         --quiet \
