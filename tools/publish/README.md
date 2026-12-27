@@ -230,13 +230,14 @@ app tar, image, push launcher) without pushing. Push happens only at
 | `java_publish` | Java libraries (JAR) | Maven |
 | `java_binary_publish` | Java apps (fat `_deploy.jar`) | Maven |
 | `python_publish` | Python libraries (wheel) | PyPI |
-| `binary_bundle_publish` | App binaries (zip) | Maven |
+| `python_binary_publish` | Python apps with their interpreter (tar.gz) | Maven |
+| `binary_bundle_publish` | C++, Rust, Go apps (zip) | Maven |
 | `library_archive_publish` | Libraries (zip) | Maven |
 | `image_publish` | App binaries (OCI container image) | Docker registry |
 
 Language-specific macros are in `//tools/publish/lang/`:
 - `java_publish_defs.bzl` — Java JAR publishing
-- `python_publish_defs.bzl` — Python wheel publishing (requires `rules_python`)
+- `python_publish_defs.bzl` — Python wheel and app publishing (requires `rules_python`)
 - `generic_publish_defs.bzl` — Binary bundles and library archives
 - `image_publish_defs.bzl` — OCI container images for any binary kind
 
@@ -265,7 +266,7 @@ upload mode and `PUBLISH_MODE`:
 
 | Mode | Resolution chain |
 |------|-----------------|
-| Maven (`java_publish`, `java_binary_publish`, `binary_bundle_publish`, `library_archive_publish`) | `PUBLISH_MODE=dev` → `maven_snapshot_repo`; otherwise → `maven_release_repo`; fallback → `generic_repo`; else fail |
+| Maven (`java_publish`, `java_binary_publish`, `python_binary_publish`, `binary_bundle_publish`, `library_archive_publish`) | `PUBLISH_MODE=dev` → `maven_snapshot_repo`; otherwise → `maven_release_repo`; fallback → `generic_repo`; else fail |
 | PyPI (`python_publish`) | `pypi_repo` → `generic_repo` → fail |
 | Generic | `generic_repo` → fail |
 | OCI (`image_publish`) | `docker_repo` → `generic_repo` → fail. URL resolves from `docker_url` (no fallback). Snapshot/release discrimination is encoded in `PUBLISH_VERSION` (the tag), not the repo. |
@@ -412,7 +413,7 @@ per-vendor URL templating is needed; see [OCI Coordinate Scheme](#oci-coordinate
 
 ## Adding Publish Targets to New Modules
 
-### Binary (C++, Rust, Go, Python app)
+### Binary (C++, Rust, Go app)
 
 ```python
 load("//tools/publish/lang:generic_publish_defs.bzl", "binary_bundle_publish")
@@ -442,6 +443,26 @@ set in the manifest. Consumers run it with `java -jar my-java-app.jar` or
 depend on it as a Maven artifact. To fall back to the polyglot zip-bundle
 behaviour (e.g., when the binary's runfiles include sibling files callers
 need), tag the `java_binary` with `tags = ["publish_bundle"]`.
+
+### Python App
+
+```python
+load("//tools/publish/lang:python_publish_defs.bzl", "python_binary_publish")
+
+python_binary_publish(
+    name = "publish",
+    binary_target = ":my_app",
+    artifact_id = "my-app",
+)
+```
+
+The tar.gz has the app, its dependencies and the Python interpreter, about
+25 MB. The computer that runs the app needs no Python.
+
+| System | Start the app with | Notes |
+|--------|--------------------|-------|
+| Linux, macOS | `my_app.pyz` | Needs `bash` and `unzip`. At each start, it unpacks itself into a temporary folder, and removes the folder at the end. To keep the files for the next start, set `RULES_PYTHON_EXTRACT_ROOT` to a folder. |
+| Windows | `my_app.exe` | Keep it together with the other files of the tar.gz. |
 
 ### Library (C++, Rust, Go)
 
@@ -548,7 +569,8 @@ canonical source-rule kind to publish-macro kind:
 
 | Canonical kind | Publish macro | Role |
 |----------------|---------------|------|
-| `cc_binary`, `go_binary`, `py_binary`, `rust_binary` | `binary_bundle_publish` | binary |
+| `cc_binary`, `go_binary`, `rust_binary` | `binary_bundle_publish` | binary |
+| `py_binary` | `python_binary_publish` | binary |
 | `java_binary` | `java_binary_publish` (fat JAR) | binary |
 | `cc_library`, `go_library`, `rust_library` | `library_archive_publish` | library |
 | `java_library` | `java_publish` | library |
@@ -562,7 +584,7 @@ matches what the library exposes.
 
 A `java_binary` carrying `tags = ["publish_bundle"]` falls back to
 `binary_bundle_publish`, matching the polyglot zip-bundle behaviour the
-other binary kinds use. This is for Java apps whose runfiles include
+C++, Go and Rust binaries use. This is for Java apps whose runfiles include
 sibling files callers expect to receive alongside the JAR.
 
 ### Image Emission

@@ -8,8 +8,8 @@
 // pattern are considered. Within scope:
 //
 //   - Every canonical rule maps to a publish macro (binary_bundle_publish,
-//     library_archive_publish, python_publish, java_publish,
-//     java_binary_publish) and is emitted as :publish.
+//     library_archive_publish, python_publish, python_binary_publish,
+//     java_publish, java_binary_publish) and is emitted as :publish.
 //   - Binary canonicals (cc_binary, go_binary, java_binary, py_binary,
 //     rust_binary) additionally emit :publish_image (image_publish) when
 //     [image_bases] in .publish.toml configures a base for that kind. This
@@ -157,7 +157,22 @@ func (*publishLang) Loads() []rule.LoadInfo { return publishLoads }
 
 // GenerateRules is implemented in generate.go.
 
-func (*publishLang) Fix(c *config.Config, f *rule.File) {}
+// Fix changes the kind of a :publish rule that an older publish_gen made for a
+// py_binary. Gazelle does not merge rules of different kinds.
+func (p *publishLang) Fix(c *config.Config, f *rule.File) {
+	if p.keep[f.Pkg] {
+		return
+	}
+	kinds := map[string]string{}
+	for _, r := range f.Rules {
+		kinds[":"+r.Name()] = r.Kind()
+	}
+	for _, r := range f.Rules {
+		if r.Kind() == kindBinaryBundle && kinds[r.AttrString("binary_target")] == "py_binary" {
+			r.SetKind(kindPythonBinaryPublish)
+		}
+	}
+}
 
 // RegisterFlags binds extension-local flags to gazelle's shared FlagSet.
 // The name is publish_-prefixed (not bare -strict) so enabling it doesn't

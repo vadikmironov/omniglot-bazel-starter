@@ -150,6 +150,7 @@ def artifactory_upload(
         group_id = DEFAULT_MAVEN_GROUP,
         classifier = "",
         packaging = "zip",
+        tags = [],
         visibility = None):
     """Creates a runnable publish target that uploads an artifact.
 
@@ -168,6 +169,7 @@ def artifactory_upload(
         classifier: Maven classifier, empty if none. None selects the system
             and the CPU that the build is for (e.g., "linux-x86_64").
         packaging: File type/extension (e.g., "jar", "zip", "whl").
+        tags: Tags of the target.
         visibility: Bazel visibility.
     """
     if mode not in _VALID_MODES:
@@ -213,5 +215,6 @@ def artifactory_upload(
         name = name,
         srcs = [":" + gen],
         data = data_deps,
+        tags = tags,
         visibility = visibility,
     )

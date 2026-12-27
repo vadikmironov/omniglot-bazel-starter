@@ -392,6 +392,38 @@ func TestGenerateRules_RemoveAll_RespectsKeep(t *testing.T) {
 	assertResult(t, res, nil, nil)
 }
 
+func TestFix_ChangesKindOfPythonApp(t *testing.T) {
+	t.Parallel()
+	build := `py_binary(name = "foo")
+
+binary_bundle_publish(
+    name = "publish",
+    binary_target = ":foo",
+    classifier = "",
+)
+`
+	for _, tc := range []struct {
+		name  string
+		build string
+		keep  bool
+		want  string
+	}{
+		{"py_binary", build, false, kindPythonBinaryPublish},
+		{"publish_ignore_keep", build, true, kindBinaryBundle},
+		{"cc_binary", ccBinaryBuild, false, kindBinaryBundle},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := parseBuild(t, "modules/foo", tc.build)
+			p := &publishLang{keep: map[string]bool{f.Pkg: tc.keep}}
+			p.Fix(nil, f)
+			if got := f.Rules[1].Kind(); got != tc.want {
+				t.Errorf("kind: got %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestConfigure_RecordsKeepDirective(t *testing.T) {
 	t.Parallel()
 	p := &publishLang{}

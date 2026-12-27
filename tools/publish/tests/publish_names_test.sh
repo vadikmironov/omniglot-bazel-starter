@@ -27,5 +27,6 @@ assert_file_name test_binary_bundle_publish_no_classifier "test-binary-1.2.3.zip
 assert_file_name test_library_archive_publish "test-library-1.2.3-${system}.zip"
 assert_file_name test_java_publish "test-java-lib-1.2.3.jar"
 assert_file_name test_java_binary_publish "test-java-app-1.2.3.jar"
+assert_file_name test_python_binary_publish "test-python-app-1.2.3-${system}.tar.gz"
 
 test_summary
