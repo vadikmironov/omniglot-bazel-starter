@@ -36,8 +36,10 @@ py_test(
 
 py_test(
     name = "test_scaffolder",
-    # ~5 s on Linux, but a loaded macOS CI runner can pass small's 60 s limit.
+    # ~5 s on Linux, but up to 220 s on a Windows ARM64 CI runner, and a slow
+    # one passes medium's 300 s limit.
     size = "medium",
+    timeout = "long",
     srcs = ["test_scaffolder.py"],
     local = True,
     tags = ["external"],
@@ -55,8 +57,10 @@ py_test(
 
 py_test(
     name = "test_rebootstrap",
-    # ~5 s on Linux, but a loaded macOS CI runner can pass small's 60 s limit.
+    # ~5 s on Linux, but up to 165 s on a Windows ARM64 CI runner, and a slow
+    # one passes medium's 300 s limit.
     size = "medium",
+    timeout = "long",
     srcs = ["test_rebootstrap.py"],
     local = True,
     tags = ["external"],
